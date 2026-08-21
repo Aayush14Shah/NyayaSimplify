@@ -1,5 +1,5 @@
 # =============================================================
-# NyayaSimplify — Root .gitignore
+# NyayaSimplify ï¿½ Root .gitignore
 # Covers: Expo/React Native frontend, Python backend, ML pipeline
 # =============================================================
 
@@ -43,7 +43,7 @@ secrets/
 
 
 # ---------------------------------------------
-# 2. Frontend — Expo / React Native (nyaya-simplify/)
+# 2. Frontend ï¿½ Expo / React Native (nyaya-simplify/)
 # ---------------------------------------------
 nyaya-simplify/node_modules/
 nyaya-simplify/.expo/
@@ -67,7 +67,7 @@ nyaya-simplify/build/
 
 
 # ---------------------------------------------
-# 3. Backend — Python / FastAPI / Flask (backend/)
+# 3. Backend ï¿½ Python / FastAPI / Flask (backend/)
 # ---------------------------------------------
 
 # Python bytecode
@@ -162,3 +162,8 @@ docs/site/
 *.tfstate
 *.tfstate.backup
 .terraform/
+
+#Nick's Personal use.
+NyayaSimplify_Master_Project_Document (1).md
+Myfindings.txt
+NyayaSimplify_PPT_Roadmap.md
