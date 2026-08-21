@@ -13,6 +13,7 @@ desktop.ini
 *.swp
 *.swo
 *~
+node_modules/
 
 # Editor / IDE
 .vscode/settings.json
@@ -97,10 +98,6 @@ backend/coverage.xml
 backend/.mypy_cache/
 backend/.ruff_cache/
 
-# Uploaded / processed files (OCR inputs/outputs)
-backend/ocr/uploads/
-backend/ocr/output/
-
 # Database files
 backend/db/*.db
 backend/db/*.sqlite
@@ -110,10 +107,6 @@ backend/db/*.sqlite3
 # ---------------------------------------------
 # 4. ML Pipeline (ml/)
 # ---------------------------------------------
-
-# Raw & processed datasets (usually large binary/CSV files)
-ml/data/raw/
-ml/data/processed/
 
 # Model weights & checkpoints (can be very large)
 ml/**/*.pt
@@ -130,10 +123,6 @@ ml/**/runs/
 
 # Jupyter Notebooks checkpoints
 **/.ipynb_checkpoints/
-
-# Evaluation outputs
-ml/evaluation/results/
-ml/evaluation/plots/
 
 # Experiment tracking
 mlruns/
