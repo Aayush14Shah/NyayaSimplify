@@ -1,5 +1,5 @@
 # =============================================================
-# NyayaSimplify — Root .gitignore
+# NyayaSimplify ï¿½ Root .gitignore
 # Covers: Expo/React Native frontend, Python backend, ML pipeline
 # =============================================================
 
@@ -43,7 +43,7 @@ secrets/
 
 
 # ---------------------------------------------
-# 2. Frontend — Expo / React Native (nyaya-simplify/)
+# 2. Frontend ï¿½ Expo / React Native (nyaya-simplify/)
 # ---------------------------------------------
 nyaya-simplify/node_modules/
 nyaya-simplify/.expo/
@@ -67,7 +67,7 @@ nyaya-simplify/build/
 
 
 # ---------------------------------------------
-# 3. Backend — Python / FastAPI / Flask (backend/)
+# 3. Backend ï¿½ Python / FastAPI / Flask (backend/)
 # ---------------------------------------------
 
 # Python bytecode
@@ -97,10 +97,6 @@ backend/coverage.xml
 backend/.mypy_cache/
 backend/.ruff_cache/
 
-# Uploaded / processed files (OCR inputs/outputs)
-backend/ocr/uploads/
-backend/ocr/output/
-
 # Database files
 backend/db/*.db
 backend/db/*.sqlite
@@ -110,10 +106,6 @@ backend/db/*.sqlite3
 # ---------------------------------------------
 # 4. ML Pipeline (ml/)
 # ---------------------------------------------
-
-# Raw & processed datasets (usually large binary/CSV files)
-ml/data/raw/
-ml/data/processed/
 
 # Model weights & checkpoints (can be very large)
 ml/**/*.pt
@@ -130,10 +122,6 @@ ml/**/runs/
 
 # Jupyter Notebooks checkpoints
 **/.ipynb_checkpoints/
-
-# Evaluation outputs
-ml/evaluation/results/
-ml/evaluation/plots/
 
 # Experiment tracking
 mlruns/
