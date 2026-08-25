@@ -1,5 +1,25 @@
-import { Stack } from "expo-router";
+// ---------------------------------------------------------------------------
+// R1 — Root Layout
+// Wraps the entire app with AppProvider + Stack navigator
+// ---------------------------------------------------------------------------
+import { Stack } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+
+import { AppProvider } from '@/contexts/AppContext';
 
 export default function RootLayout() {
-  return <Stack />;
+  return (
+    <AppProvider>
+      <Stack screenOptions={{ headerShown: false }}>
+        <Stack.Screen name="(tabs)" />
+        {/* Future screens (R4–R9) will be added here as stack routes */}
+        {/* <Stack.Screen name="scan" /> */}
+        {/* <Stack.Screen name="processing" /> */}
+        {/* <Stack.Screen name="results" /> */}
+        {/* <Stack.Screen name="clause-detail" /> */}
+        {/* <Stack.Screen name="chat" /> */}
+      </Stack>
+      <StatusBar style="dark" />
+    </AppProvider>
+  );
 }
