@@ -52,7 +52,7 @@ export default function HomeScreen() {
         <TouchableOpacity
           style={[styles.card, styles.scanCard]}
           activeOpacity={0.7}
-          onPress={() => router.push('/scan')}
+          onPress={() => router.push({ pathname: '/scan', params: { mode: 'camera' } })}
         >
           <View style={[styles.iconCircle, { backgroundColor: '#E3F2FD' }]}>
             <Ionicons name="camera" size={28} color={Colors.primary} />
@@ -73,7 +73,7 @@ export default function HomeScreen() {
         <TouchableOpacity
           style={[styles.card, styles.uploadCard]}
           activeOpacity={0.7}
-          onPress={() => router.push('/scan')}
+          onPress={() => router.push({ pathname: '/scan', params: { mode: 'document' } })}
         >
           <View style={[styles.iconCircle, { backgroundColor: '#FFF3E0' }]}>
             <Ionicons
