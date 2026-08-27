@@ -84,7 +84,7 @@ App intro, disclaimer, entry points into Scan / Upload / History.
 
 *Depends on: R1*
 
-**R4. Scan / Upload Screen** **P0** **REACT NATIVE**
+**R4. Scan / Upload Screen** **P0** **REACT NATIVE** ✅ DONE
 
 expo-camera capture with an alignment guide, expo-image-picker for
 gallery photos, expo-document-picker for PDFs. This module only captures
