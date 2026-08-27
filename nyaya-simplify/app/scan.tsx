@@ -160,13 +160,15 @@ export default function ScanScreen() {
           ? { image: captured.uri }
           : { fileUri: captured.uri };
 
-      await api.scanDocument(request);
+      const response = await api.scanDocument(request);
 
-      Alert.alert(
-        'Document Submitted',
-        'Your agreement has been sent for processing. You will see the results in the History tab.',
-        [{ text: 'OK', onPress: () => router.back() }],
-      );
+      // Hand off to the Processing screen (R5), which runs the pipeline and
+      // fetches results (Shared Module S1). The captured preview is discarded
+      // from the stack so a back gesture returns Home, not a stale scan.
+      router.replace({
+        pathname: '/processing',
+        params: { documentId: response.documentId },
+      });
     } catch {
       Alert.alert(
         'Upload Failed',

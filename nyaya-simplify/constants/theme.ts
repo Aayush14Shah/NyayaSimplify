@@ -1,11 +1,13 @@
 // ---------------------------------------------------------------------------
 // NyayaSimplify — Design tokens / theme constants
 // ---------------------------------------------------------------------------
+import type { ClauseType, RiskLevel } from '@/types';
 
 export const Colors = {
   primary: '#1565C0',
   primaryLight: '#1E88E5',
   primaryDark: '#0D47A1',
+  primarySoft: '#E3F2FD',
 
   background: '#F5F7FA',
   surface: '#FFFFFF',
@@ -54,3 +56,87 @@ export const BorderRadius = {
   xl: 20,
   full: 9999,
 } as const;
+
+/** Icon sizing scale — keeps icon dimensions on a consistent rhythm. */
+export const IconSize = {
+  sm: 18,
+  md: 24,
+  lg: 32,
+  xl: 48,
+} as const;
+
+/** Shared motion durations (ms). Kept token-driven so transitions feel cohesive. */
+export const Duration = {
+  press: 150, // high-frequency feedback (better-ui: <=150ms)
+  fast: 200,
+  base: 280,
+  slow: 420,
+  stagger: 80, // per-item entrance offset (~100ms per better-ui, tightened for lists)
+} as const;
+
+/** Soft layered shadow for elevated surfaces (structure kept via borders where needed). */
+export const Shadows = {
+  card: {
+    shadowColor: '#0B1B33',
+    shadowOpacity: 0.06,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 3,
+  },
+  raised: {
+    shadowColor: '#0B1B33',
+    shadowOpacity: 0.12,
+    shadowRadius: 20,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 8,
+  },
+} as const;
+
+/**
+ * Risk presentation tokens. Color is never the only signal — every level also
+ * carries a text label and (in the badge) an icon for accessibility.
+ */
+export interface RiskMetaTokens {
+  label: string;
+  color: string;
+  background: string;
+  summary: string;
+}
+
+export const RISK_META: Record<RiskLevel, RiskMetaTokens> = {
+  safe: {
+    label: 'Safe',
+    color: Colors.safe,
+    background: Colors.safeBackground,
+    summary: 'Matches standard practice',
+  },
+  caution: {
+    label: 'Caution',
+    color: Colors.caution,
+    background: Colors.cautionBackground,
+    summary: 'Worth a closer look',
+  },
+  risky: {
+    label: 'Risky',
+    color: Colors.risky,
+    background: Colors.riskyBackground,
+    summary: 'Potential red flag for tenants',
+  },
+};
+
+/** Human-readable labels for machine clause types. */
+export const CLAUSE_TYPE_LABELS: Record<ClauseType, string> = {
+  rent_payment: 'Rent Payment',
+  security_deposit: 'Security Deposit',
+  termination: 'Termination',
+  maintenance: 'Maintenance',
+  penalty: 'Penalty',
+  utilities: 'Utilities',
+  subletting: 'Subletting',
+  notice_period: 'Notice Period',
+  inspection: 'Inspection',
+  alterations: 'Alterations',
+  taxes: 'Taxes',
+  dispute_resolution: 'Dispute Resolution',
+  other: 'Other',
+};
