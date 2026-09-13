@@ -64,7 +64,7 @@ Because rental agreements are structurally repetitive, we do **not** need deep l
 
 **Honest caveats to state explicitly in the report, not let an examiner discover:**
 - **Regional/jurisdictional variation.** Rental law and standard clauses differ by state/country. If seed documents come from one region, the "normal" baseline is only valid there — say so.
-- **Small sample size.** ~5-8 real templates will likely yield only ~120-300 unique clauses. That's enough to fine-tune a small pre-trained model (the whole point of fine-tuning vs. training from scratch) but is not enough to claim strong generalization. The model learned to recognize patterns *as our team defined them*, from a small, possibly biased sample — not an objective legal truth.
+- **Small sample size.** ~5-8 real templates will likely yield 250-300 real clauses, then scale to 500-600 total samples using AI-generated synthetic clause variations (Note: these numbers are provisional and may change once real data collection is underway). That's enough to fine-tune a small pre-trained model (the whole point of fine-tuning vs. training from scratch) but is not enough to claim strong generalization. The model learned to recognize patterns *as our team defined them*, from a small, possibly biased sample — not an objective legal truth.
 - **Golden rule for the whole team:** the *original* clause text must always come from a real document. We never let an AI invent the "original" clause — only the simplified/labeled version is AI-assisted. If an examiner realizes the model was trained on AI-generated fake clauses labeled by another AI, the entire evaluation story collapses. Guard this rule strictly.
 
 ---
@@ -85,7 +85,7 @@ For this project, we will fully build the first three (camera scan, risk cards, 
 
 **The brutally honest layer, which belongs in the report too:**
 - Camera scan is real friction reduction, but it's a thin advantage — Gemini and ChatGPT already do OCR on photos natively today. It's table stakes, not a moat.
-- "Grounded in a fixed baseline, not improvised" sounds strong, but a model fine-tuned on ~150-300 examples is *not* automatically more reliable than a large general model that's seen enormous volumes of legal text. Don't claim superior reliability without evidence — run the zero-shot comparison (Section 18) and report whatever it actually shows, including if it doesn't favor the fine-tuned model.
+- "Grounded in a fixed baseline, not improvised" sounds strong, but a model fine-tuned on 500-600 examples (scaled from 250-300 real clauses) is *not* automatically more reliable than a large general model that's seen enormous volumes of legal text. Don't claim superior reliability without evidence — run the zero-shot comparison (Section 18) and report whatever it actually shows, including if it doesn't favor the fine-tuned model.
 - The strongest, most defensible claim is: **this is for someone who doesn't know what to ask.** A general chatbot requires the user to know enough to prompt it well. Color-coded risk cards surface risk automatically, without requiring a good question. That's a real UX difference, not just a wrapper around an LLM — but it's a narrow edge, not proof this beats general AI at the task itself.
 - No semester project is expected to out-compete a trillion-dollar company's general assistant. What's actually being evaluated is a coherent, defensible design rationale — narrow domain, structured dataset, measurable evaluation, UX suited to a specific low-literacy use case. That's sufficient academically. It is not evidence of a viable standalone business, and the report shouldn't imply otherwise.
 
@@ -163,7 +163,7 @@ The exact journey of one document through the system, from scan to answer:
 **8.2 Collection Target**
 - 5-8 different rental agreement templates, at least 2 from government sources.
 - Extract every distinct clause manually into a shared spreadsheet — don't automate this step; too few, too varied documents for automated extraction to be reliable.
-- Expect ~120-200 unique clauses after removing repeats, covering ~12-15 recurring clause types.
+- Expect to collect 250-300 real clauses, then scale to 500-600 total samples using AI-generated synthetic clause variations (Note: these numbers are provisional and may change once real data collection is underway), covering ~12-15 recurring clause types.
 
 **Privacy note:** if using redacted personal agreements from friends/family, actually redact names, amounts, and addresses before anything goes into a shared spreadsheet or is sent to an LLM API.
 
@@ -310,7 +310,7 @@ Only the clause-type classifier, risk classifier, and simplification model are a
 A pre-trained model (like Flan-T5 or DistilBERT) already knows general language — grammar, common facts, how sentences work — because it was trained by its creators on huge amounts of general text. It does NOT know our specific task (simplifying rental clauses, judging rental-specific risk). Fine-tuning means training that already-capable model a little further, using our own small dataset, so it becomes good specifically at our task — without needing to learn language from scratch.
 
 **14.2 Simple Analogy**
-A pre-trained model is like someone who already speaks fluent English. Fine-tuning is giving them a short, focused course using our 150-300 example clauses, so they become specifically good at simplifying rental agreements and spotting risky clauses — without re-teaching them English.
+A pre-trained model is like someone who already speaks fluent English. Fine-tuning is giving them a short, focused course using our 500-600 total samples (scaled from 250-300 real clauses), so they become specifically good at simplifying rental agreements and spotting risky clauses — without re-teaching them English.
 
 **14.3 Why We Can't Just Use the Model As-Is (Zero-Shot)**
 - A general model doesn't consistently know our specific comprehension-level format (teen/adult/senior) unless trained to produce it.
@@ -329,9 +329,9 @@ Training a language model from zero requires billions of examples and months of 
 6. Measure quality: readability scores (should drop after simplification) and classification accuracy.
 
 **14.6 A Better Technique: LoRA / PEFT Instead of Full Fine-Tuning**
-With a dataset this small (150-300 examples), full fine-tuning of even a "small" model risks overfitting and is heavier on the free Colab GPU. **LoRA (Low-Rank Adaptation)** fine-tunes a small set of additional parameters instead of the whole model — trains faster, needs less GPU memory, and is less prone to catastrophic forgetting on a tiny dataset. HuggingFace's `peft` library makes this close to a drop-in replacement for a standard `Trainer` setup. This is a genuinely better fit for the data size, not just a fancier option — worth adopting over full fine-tuning.
+With a dataset this small (500-600 examples), full fine-tuning of even a "small" model risks overfitting and is heavier on the free Colab GPU. **LoRA (Low-Rank Adaptation)** fine-tunes a small set of additional parameters instead of the whole model — trains faster, needs less GPU memory, and is less prone to catastrophic forgetting on a tiny dataset. HuggingFace's `peft` library makes this close to a drop-in replacement for a standard `Trainer` setup. This is a genuinely better fit for the data size, not just a fancier option — worth adopting over full fine-tuning.
 
-**14.7 Honest reality check.** With only 150-300 examples, don't expect dramatic accuracy numbers, and be prepared for the fine-tuned model to sometimes *not* beat a good few-shot prompt to a large model on the test set — this is a realistic possible outcome, not a failure. A well-reasoned mixed result ("fine-tuning improved consistency and format-following, but the zero/few-shot large model was competitive on raw accuracy given our small dataset") is more credible than an inflated success claim.
+**14.7 Honest reality check.** With only 500-600 examples, don't expect dramatic accuracy numbers, and be prepared for the fine-tuned model to sometimes *not* beat a good few-shot prompt to a large model on the test set — this is a realistic possible outcome, not a failure. A well-reasoned mixed result ("fine-tuning improved consistency and format-following, but the zero/few-shot large model was competitive on raw accuracy given our small dataset") is more credible than an inflated success claim.
 
 **14.8 Stretch goal — multi-task fine-tuning.** Since clause type, risk level, and simplification are all learned from the same clause text, a multi-task setup (one model learning all three related tasks together) can improve performance when data is scarce, because the tasks share underlying signal. This is a bigger engineering lift — treat as optional, not required.
 
