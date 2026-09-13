@@ -84,7 +84,7 @@ App intro, disclaimer, entry points into Scan / Upload / History.
 
 *Depends on: R1*
 
-**R4. Scan / Upload Screen** **P0** **REACT NATIVE**
+**R4. Scan / Upload Screen** **P0** **REACT NATIVE** ✅ DONE
 
 expo-camera capture with an alignment guide, expo-image-picker for
 gallery photos, expo-document-picker for PDFs. This module only captures
@@ -93,14 +93,14 @@ the backend (see Shared Module S1).
 
 *Depends on: R1, R2*
 
-**R5. Processing / Loading Screen** **P1** **REACT NATIVE**
+**R5. Processing / Loading Screen** **P1** **REACT NATIVE** ✅ DONE
 
 Loading state shown while the backend runs OCR → classification → risk →
 simplification. Build with a fake delay against mocked data first.
 
 *Depends on: R2*
 
-**R6. Results Screen** **P1** **REACT NATIVE**
+**R6. Results Screen** **P1** **REACT NATIVE** ✅ DONE
 
 Simplified clauses list with color-coded risk badges (green/yellow/red)
 and a Teen/Adult/Senior comprehension-level toggle. This is the single

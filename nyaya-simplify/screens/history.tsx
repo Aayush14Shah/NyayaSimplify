@@ -10,6 +10,7 @@ import {
   View,
   FlatList,
 } from 'react-native';
+import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 
 import { Colors, FontSize, Spacing, BorderRadius } from '@/constants/theme';
@@ -18,6 +19,7 @@ import { mockDocuments } from '@/mock/mockData';
 import type { Document } from '@/types';
 
 export default function HistoryScreen() {
+  const router = useRouter();
   const { setCurrentDocument } = useAppContext();
 
   // Use mock data until the real backend is connected
@@ -25,7 +27,7 @@ export default function HistoryScreen() {
 
   const handlePress = (doc: Document) => {
     setCurrentDocument(doc);
-    // TODO: navigate to /results once R6 is built
+    router.push('/results');
   };
 
   const renderDocument = ({ item }: { item: Document }) => (

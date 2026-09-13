@@ -12,10 +12,22 @@ export default function RootLayout() {
     <AppProvider>
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Screen name="(tabs)" />
-        {/* Future screens (R4–R9) will be added here as stack routes */}
-        {/* <Stack.Screen name="scan" /> */}
-        {/* <Stack.Screen name="processing" /> */}
-        {/* <Stack.Screen name="results" /> */}
+        <Stack.Screen
+          name="scan"
+          options={{
+            animation: 'slide_from_bottom',
+            gestureEnabled: true,
+          }}
+        />
+        <Stack.Screen
+          name="processing"
+          options={{ animation: 'fade', gestureEnabled: false }}
+        />
+        <Stack.Screen
+          name="results"
+          options={{ animation: 'slide_from_right' }}
+        />
+        {/* Future screens (R7, R9) will be added here as stack routes */}
         {/* <Stack.Screen name="clause-detail" /> */}
         {/* <Stack.Screen name="chat" /> */}
       </Stack>
