@@ -1,0 +1,14 @@
+fastapi>=0.115
+uvicorn[standard]>=0.30
+python-multipart>=0.0.9      # required by FastAPI for file uploads
+pydantic>=2.7
+pydantic-settings>=2.3
+pytesseract>=0.3.10          # thin wrapper - the Tesseract *binary* must be installed separately
+opencv-python-headless>=4.9
+numpy>=1.26
+pymupdf>=1.24                # PDF text extraction + page rasterising (no poppler needed)
+pillow>=10.0
+
+# dev / test
+pytest>=8.0
+httpx>=0.27

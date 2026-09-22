@@ -144,8 +144,7 @@ Results.
 
 *Depends on: R2*
 
-**R11. Notary / Registration Finder (Feature 3) + Police Station Finder
-(Add-on A)** **P2** **REACT NATIVE**
+**R11. Notary / Registration Finder (Feature 3) + Police Station Finder (Add-on A)** **P2** **REACT NATIVE**
 
 Map + list view calling the Google Places API for "notary near
 \[location\]" / "sub registrar office near \[location\]" / "police

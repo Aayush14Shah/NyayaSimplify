@@ -619,7 +619,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   alignmentOverlay: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     justifyContent: 'center',
     alignItems: 'center',
   },
