@@ -6,6 +6,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
 
 import { PressableScale } from '@/components/PressableScale';
 import { RiskBadge } from '@/components/RiskBadge';
@@ -30,11 +31,19 @@ interface ClauseCardProps {
 }
 
 export function ClauseCard({ clause, level, index }: ClauseCardProps) {
+  const router = useRouter();
   const [expanded, setExpanded] = useState(false);
   const reduceMotion = useReducedMotion();
 
   const enter = useRef(new Animated.Value(reduceMotion ? 1 : 0)).current;
   const chevron = useRef(new Animated.Value(0)).current;
+
+  const openDetail = () => {
+    router.push({
+      pathname: '/clause-detail' as any,
+      params: { clauseId: String(clause.id) },
+    });
+  };
 
   // Staggered entrance — plays once per card on mount.
   useEffect(() => {
@@ -128,6 +137,22 @@ export function ClauseCard({ clause, level, index }: ClauseCardProps) {
             <Text style={[styles.detailBody, styles.original]}>
               {clause.original}
             </Text>
+
+            {/* R7 entry point — full clause detail screen */}
+            <PressableScale
+              onPress={openDetail}
+              style={styles.detailCta}
+              accessibilityRole="button"
+              accessibilityLabel="Open full clause details"
+            >
+              <Text style={styles.detailCtaText}>View full details</Text>
+              <Ionicons
+                name="arrow-forward"
+                size={14}
+                color={Colors.primary}
+                accessibilityElementsHidden
+              />
+            </PressableScale>
           </View>
         )}
       </PressableScale>
@@ -202,5 +227,21 @@ const styles = StyleSheet.create({
   original: {
     color: Colors.textSecondary,
     fontStyle: 'italic',
+  },
+  detailCta: {
+    marginTop: Spacing.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 4,
+    paddingVertical: Spacing.sm - 2,
+    paddingHorizontal: Spacing.sm,
+    borderRadius: BorderRadius.sm,
+    backgroundColor: Colors.primarySoft,
+  },
+  detailCtaText: {
+    fontSize: FontSize.sm,
+    fontWeight: '600',
+    color: Colors.primary,
   },
 });
