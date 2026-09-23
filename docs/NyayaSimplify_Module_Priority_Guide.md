@@ -203,9 +203,9 @@ actually done --- don\'t skip ahead.
 
 **A1. Data Collection & Clause Spreadsheet** **P0** **AML**
 
-Collect 5--8 real rental-agreement templates (≥ 2 from government
+Collect 5--8 real residential rental-agreement templates (≥ 2 from government
 sources), manually extract every distinct clause into the shared
-spreadsheet. Target is to collect 250-300 real clauses, then scale to 500-600 total samples using AI-generated synthetic clause variations (Note: these numbers are provisional and may change once real data collection is underway). Not code, but the true critical path --- everything else in
+spreadsheet. Target is to collect 250-300 real clauses, then scale to 500-600 total samples using AI-generated synthetic clause variations (Note: these numbers are provisional and may change once real data collection is underway). Note: Do not include commercial agreements. Not code, but the true critical path --- everything else in
 this track depends on it. Redact personal documents before they touch
 any spreadsheet or LLM API.
 
