@@ -144,8 +144,7 @@ Results.
 
 *Depends on: R2*
 
-**R11. Notary / Registration Finder (Feature 3) + Police Station Finder
-(Add-on A)** **P2** **REACT NATIVE**
+**R11. Notary / Registration Finder (Feature 3) + Police Station Finder (Add-on A)** **P2** **REACT NATIVE**
 
 Map + list view calling the Google Places API for "notary near
 \[location\]" / "sub registrar office near \[location\]" / "police
@@ -190,6 +189,12 @@ whichever translation approach the team picks.
 
 *Depends on: R6, R8*
 
+**R16. General/Government-Flagged Clauses Reference Module (Feature 2)** **P1** **REACT NATIVE**
+
+A static reference screen allowing users to browse common standard/government-flagged clauses for comparison. Pure UI over a static list or database.
+
+*Depends on: R1*
+
 4\. AML Modules (Machine Learning / Backend --- Independent Track)
 
 Build order within this track, top to bottom. The single biggest risk in
@@ -200,7 +205,7 @@ actually done --- don\'t skip ahead.
 
 Collect 5--8 real rental-agreement templates (≥ 2 from government
 sources), manually extract every distinct clause into the shared
-spreadsheet. Not code, but the true critical path --- everything else in
+spreadsheet. Target is to collect 250-300 real clauses, then scale to 500-600 total samples using AI-generated synthetic clause variations (Note: these numbers are provisional and may change once real data collection is underway). Not code, but the true critical path --- everything else in
 this track depends on it. Redact personal documents before they touch
 any spreadsheet or LLM API.
 
@@ -208,10 +213,9 @@ any spreadsheet or LLM API.
 
 **A2. Dataset Generation Pipeline** **P0** **AML**
 
-Script that sends each real clause to an LLM with the fixed prompt
-template, saves the structured JSON response (teen/adult/senior
+Script that sends each real clause to an LLM using few-shot prompting (not zero-shot) with the fixed prompt template to clearly distinguish it from A10's zero-shot baseline comparison. It saves the structured JSON response (teen/adult/senior
 rewrites, clause_type, risk_level, risk_reason, consequence) into the
-dataset, plus the human-review pass on \~25--30% of rows.
+dataset, plus the human-review pass on ~25--30% of rows.
 
 *Depends on: A1*
 
@@ -248,7 +252,7 @@ as the labeling basis.
 **A7. Simplification Model** **P1** **AML**
 
 Flan-T5-base fine-tuned (prefer LoRA/PEFT over full fine-tuning given
-the small \~150--300 example dataset) on original_clause → level_teen /
+the dataset size of 500-600 samples, scaled from 250-300 real clauses) on original_clause → level_teen /
 level_adult / level_senior.
 
 *Depends on: A2*

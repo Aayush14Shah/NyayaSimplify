@@ -4,9 +4,13 @@
 // ---------------------------------------------------------------------------
 import axios from 'axios';
 
-const API_BASE_URL = __DEV__
-  ? 'http://10.0.2.2:8000'   // Android emulator → host machine
-  : 'http://localhost:8000';  // iOS simulator / device
+// Reads EXPO_PUBLIC_API_URL from the app's .env file (see backend/README.md for how
+// to find your laptop's LAN IP). This takes priority so a physical device on a
+// hotspot/Wi-Fi always hits your real machine. If .env isn't set at all, we fall
+// back to the emulator defaults so nothing breaks for anyone still on an emulator.
+const ENV_URL = process.env.EXPO_PUBLIC_API_URL;
+const FALLBACK_URL = __DEV__ ? 'http://10.0.2.2:8000' : 'http://localhost:8000';
+const API_BASE_URL = ENV_URL ?? FALLBACK_URL;
 
 export const apiClient = axios.create({
   baseURL: API_BASE_URL,
