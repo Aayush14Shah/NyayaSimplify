@@ -159,6 +159,71 @@ export default function ResultsScreen() {
           </View>
         </View>
 
+        {/* ---- R8 + R9 quick actions ---- */}
+        <View style={styles.quickActionsRow}>
+          <PressableScale
+            style={[styles.quickAction, styles.quickActionChecklist]}
+            onPress={() => router.push('/checklist' as any)}
+            accessibilityRole="button"
+            accessibilityLabel="Open sign-safe process checklist"
+          >
+            <View
+              style={[
+                styles.quickActionIcon,
+                { backgroundColor: '#FFF7ED' },
+              ]}
+            >
+              <Ionicons
+                name="checkbox-outline"
+                size={22}
+                color={Colors.primary}
+              />
+            </View>
+            <View style={styles.quickActionTextWrap}>
+              <Text style={styles.quickActionTitle}>Sign-Safe Checklist</Text>
+              <Text style={styles.quickActionSubtitle}>
+                Scan → Review → Sign → Move-in
+              </Text>
+            </View>
+            <Ionicons
+              name="chevron-forward"
+              size={18}
+              color={Colors.textLight}
+            />
+          </PressableScale>
+
+          <PressableScale
+            style={[styles.quickAction, styles.quickActionChat]}
+            onPress={() => router.push('/chat' as any)}
+            accessibilityRole="button"
+            accessibilityLabel="Ask questions about this agreement"
+          >
+            <View
+              style={[
+                styles.quickActionIcon,
+                { backgroundColor: '#ECFDF5' },
+              ]}
+            >
+              <Ionicons
+                name="chatbubble-ellipses-outline"
+                size={22}
+                color="#047857"
+              />
+            </View>
+            <View style={styles.quickActionTextWrap}>
+              <Text style={styles.quickActionTitle}>Ask AI</Text>
+              <Text style={styles.quickActionSubtitle}>
+                Q&A about this document
+              </Text>
+            </View>
+            <Ionicons
+              name="chevron-forward"
+              size={18}
+              color={Colors.textLight}
+            />
+          </PressableScale>
+        </View>
+
         {/* ---- Clause list ---- */}
         <Text style={styles.sectionTitle}>Your clauses, simplified</Text>
         {doc.clauses.map((clause, i) => (
@@ -303,6 +368,55 @@ const styles = StyleSheet.create({
     fontSize: FontSize.xs,
     color: Colors.textSecondary,
     marginTop: 2,
+  },
+
+  // R8 + R9 quick action row
+  quickActionsRow: {
+    flexDirection: 'row',
+    gap: Spacing.sm,
+    marginBottom: Spacing.lg,
+  },
+  quickAction: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    backgroundColor: Colors.card,
+    borderRadius: BorderRadius.lg,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    padding: Spacing.md,
+    ...Shadows.card,
+  },
+  quickActionChecklist: {
+    borderLeftWidth: 3,
+    borderLeftColor: Colors.primary,
+  },
+  quickActionChat: {
+    borderLeftWidth: 3,
+    borderLeftColor: '#047857',
+  },
+  quickActionIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  quickActionTextWrap: {
+    flex: 1,
+  },
+  quickActionTitle: {
+    fontSize: FontSize.sm,
+    fontWeight: '700',
+    color: Colors.text,
+    lineHeight: 18,
+  },
+  quickActionSubtitle: {
+    fontSize: FontSize.xs,
+    color: Colors.textSecondary,
+    marginTop: 2,
+    lineHeight: 16,
   },
 
   // Section title
