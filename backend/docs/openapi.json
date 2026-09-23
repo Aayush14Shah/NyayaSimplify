@@ -1,0 +1,936 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "NyayaSimplify API",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/health": {
+      "get": {
+        "tags": [
+          "meta"
+        ],
+        "summary": "Health",
+        "operationId": "health_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/documents": {
+      "post": {
+        "tags": [
+          "documents"
+        ],
+        "summary": "Create Document",
+        "description": "Upload a photo/PDF. Returns immediately; poll GET /v1/documents/{id} for progress.",
+        "operationId": "create_document_v1_documents_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_create_document_v1_documents_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentCreated"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/documents/{document_id}": {
+      "get": {
+        "tags": [
+          "documents"
+        ],
+        "summary": "Get Document",
+        "operationId": "get_document_v1_documents__document_id__get",
+        "parameters": [
+          {
+            "name": "document_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Document Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentState"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/documents/{document_id}/chat": {
+      "post": {
+        "tags": [
+          "documents"
+        ],
+        "summary": "Chat",
+        "description": "Q&A grounded in THIS document only (S2). Stub until A9 lands.",
+        "operationId": "chat_v1_documents__document_id__chat_post",
+        "parameters": [
+          {
+            "name": "document_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Document Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/dev/ocr": {
+      "post": {
+        "tags": [
+          "dev"
+        ],
+        "summary": "Dev Ocr",
+        "description": "A3 only. Try ?preprocess=false vs true and ?lang=eng+guj to compare on your real photos.",
+        "operationId": "dev_ocr_v1_dev_ocr_post",
+        "parameters": [
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Lang"
+            }
+          },
+          {
+            "name": "preprocess",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Preprocess"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_dev_ocr_v1_dev_ocr_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DevOCRResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/dev/segment": {
+      "post": {
+        "tags": [
+          "dev"
+        ],
+        "summary": "Dev Segment",
+        "description": "A4 only. Paste raw OCR text, see how it splits.",
+        "operationId": "dev_segment_v1_dev_segment_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DevSegmentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DevSegmentResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Body_create_document_v1_documents_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "File"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_create_document_v1_documents_post"
+      },
+      "Body_dev_ocr_v1_dev_ocr_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "File"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_dev_ocr_v1_dev_ocr_post"
+      },
+      "ChatRequest": {
+        "properties": {
+          "question": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 2,
+            "title": "Question"
+          }
+        },
+        "type": "object",
+        "required": [
+          "question"
+        ],
+        "title": "ChatRequest"
+      },
+      "ChatResponse": {
+        "properties": {
+          "answer": {
+            "type": "string",
+            "title": "Answer"
+          },
+          "source_clause_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Source Clause Ids",
+            "description": "Clauses the answer was grounded in (shown as citations)"
+          },
+          "ml_mode": {
+            "type": "string",
+            "enum": [
+              "stub",
+              "real"
+            ],
+            "title": "Ml Mode",
+            "default": "stub"
+          }
+        },
+        "type": "object",
+        "required": [
+          "answer",
+          "source_clause_ids"
+        ],
+        "title": "ChatResponse"
+      },
+      "Clause": {
+        "properties": {
+          "clause_id": {
+            "type": "integer",
+            "title": "Clause Id"
+          },
+          "clause_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clause Number"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "preamble",
+              "clause",
+              "closing"
+            ],
+            "title": "Kind",
+            "default": "clause"
+          },
+          "original_clause": {
+            "type": "string",
+            "title": "Original Clause"
+          },
+          "clause_type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "rent_payment",
+                  "security_deposit",
+                  "termination",
+                  "maintenance",
+                  "penalty",
+                  "utilities",
+                  "subletting",
+                  "notice_period",
+                  "inspection",
+                  "alterations",
+                  "taxes",
+                  "dispute_resolution",
+                  "other"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clause Type"
+          },
+          "risk_level": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "safe",
+                  "caution",
+                  "risky"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Risk Level"
+          },
+          "risk_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Risk Reason"
+          },
+          "consequence": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Consequence"
+          },
+          "level_teen": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level Teen"
+          },
+          "level_adult": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level Adult"
+          },
+          "level_senior": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level Senior"
+          }
+        },
+        "type": "object",
+        "required": [
+          "clause_id",
+          "original_clause"
+        ],
+        "title": "Clause"
+      },
+      "DevOCRResponse": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "ocr": {
+            "$ref": "#/components/schemas/OCRInfo"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text",
+          "ocr"
+        ],
+        "title": "DevOCRResponse"
+      },
+      "DevSegment": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "preamble",
+              "clause",
+              "closing"
+            ],
+            "title": "Kind"
+          },
+          "clause_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clause Number"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "clause_number",
+          "text"
+        ],
+        "title": "DevSegment"
+      },
+      "DevSegmentRequest": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "title": "DevSegmentRequest"
+      },
+      "DevSegmentResponse": {
+        "properties": {
+          "strategy": {
+            "type": "string",
+            "title": "Strategy"
+          },
+          "segments": {
+            "items": {
+              "$ref": "#/components/schemas/DevSegment"
+            },
+            "type": "array",
+            "title": "Segments"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings"
+          }
+        },
+        "type": "object",
+        "required": [
+          "strategy",
+          "segments",
+          "warnings"
+        ],
+        "title": "DevSegmentResponse"
+      },
+      "DocStatus": {
+        "type": "string",
+        "enum": [
+          "queued",
+          "processing",
+          "done",
+          "failed"
+        ],
+        "title": "DocStatus"
+      },
+      "DocumentCreated": {
+        "properties": {
+          "document_id": {
+            "type": "string",
+            "title": "Document Id"
+          },
+          "status": {
+            "$ref": "#/components/schemas/DocStatus"
+          },
+          "stage": {
+            "$ref": "#/components/schemas/Stage"
+          }
+        },
+        "type": "object",
+        "required": [
+          "document_id",
+          "status",
+          "stage"
+        ],
+        "title": "DocumentCreated"
+      },
+      "DocumentResult": {
+        "properties": {
+          "ocr": {
+            "$ref": "#/components/schemas/OCRInfo"
+          },
+          "clauses": {
+            "items": {
+              "$ref": "#/components/schemas/Clause"
+            },
+            "type": "array",
+            "title": "Clauses"
+          },
+          "key_terms": {
+            "$ref": "#/components/schemas/KeyTerms",
+            "default": {}
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings",
+            "description": "Human-readable, safe to show in the UI"
+          },
+          "ml_mode": {
+            "type": "string",
+            "enum": [
+              "stub",
+              "real"
+            ],
+            "title": "Ml Mode",
+            "description": "'stub' = risk/simplification are placeholders. UI should show a dev banner.",
+            "default": "stub"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ocr",
+          "clauses"
+        ],
+        "title": "DocumentResult"
+      },
+      "DocumentState": {
+        "properties": {
+          "document_id": {
+            "type": "string",
+            "title": "Document Id"
+          },
+          "filename": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Filename"
+          },
+          "status": {
+            "$ref": "#/components/schemas/DocStatus"
+          },
+          "stage": {
+            "$ref": "#/components/schemas/Stage"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DocumentResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "document_id",
+          "status",
+          "stage",
+          "created_at"
+        ],
+        "title": "DocumentState"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "HealthResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "ok",
+            "title": "Status",
+            "default": "ok"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "ml_mode": {
+            "type": "string",
+            "enum": [
+              "stub",
+              "real"
+            ],
+            "title": "Ml Mode"
+          },
+          "tesseract_available": {
+            "type": "boolean",
+            "title": "Tesseract Available"
+          },
+          "ocr_lang": {
+            "type": "string",
+            "title": "Ocr Lang"
+          }
+        },
+        "type": "object",
+        "required": [
+          "version",
+          "ml_mode",
+          "tesseract_available",
+          "ocr_lang"
+        ],
+        "title": "HealthResponse"
+      },
+      "KeyTerms": {
+        "properties": {
+          "rent_amount": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rent Amount",
+            "description": "Monthly rent in INR"
+          },
+          "deposit_amount": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deposit Amount",
+            "description": "Security deposit in INR"
+          },
+          "notice_period_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notice Period Days"
+          },
+          "duration_months": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Months"
+          },
+          "start_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Date",
+            "description": "ISO date, YYYY-MM-DD"
+          }
+        },
+        "type": "object",
+        "title": "KeyTerms",
+        "description": "Feeds the stamp-duty + checklist screens (S3 / R8 / R12). All optional; user can type manually."
+      },
+      "OCRInfo": {
+        "properties": {
+          "method": {
+            "type": "string",
+            "enum": [
+              "ocr",
+              "pdf_text",
+              "mixed"
+            ],
+            "title": "Method"
+          },
+          "page_count": {
+            "type": "integer",
+            "title": "Page Count"
+          },
+          "confidence": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence",
+            "description": "Mean word confidence 0-100. Null when no OCR was needed (digital PDF)."
+          },
+          "lang": {
+            "type": "string",
+            "title": "Lang"
+          }
+        },
+        "type": "object",
+        "required": [
+          "method",
+          "page_count",
+          "lang"
+        ],
+        "title": "OCRInfo"
+      },
+      "Stage": {
+        "type": "string",
+        "enum": [
+          "uploaded",
+          "ocr",
+          "segmenting",
+          "classifying",
+          "assessing_risk",
+          "simplifying",
+          "indexing",
+          "done"
+        ],
+        "title": "Stage",
+        "description": "Drives the Processing screen (R5). Order = order the pipeline runs in."
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      }
+    }
+  }
+}
