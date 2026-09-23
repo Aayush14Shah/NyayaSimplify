@@ -27,9 +27,21 @@ export default function RootLayout() {
           name="results"
           options={{ animation: 'slide_from_right' }}
         />
-        {/* Future screens (R7, R9) will be added here as stack routes */}
-        {/* <Stack.Screen name="clause-detail" /> */}
-        {/* <Stack.Screen name="chat" /> */}
+        {/* R7 — Clause detail drill-down */}
+        <Stack.Screen
+          name="clause-detail"
+          options={{ animation: 'slide_from_right' }}
+        />
+        {/* R8 — Mandatory guidelines checklist */}
+        <Stack.Screen
+          name="checklist"
+          options={{ animation: 'slide_from_right' }}
+        />
+        {/* R9 — Document Q&A chat */}
+        <Stack.Screen
+          name="chat"
+          options={{ animation: 'slide_from_right' }}
+        />
       </Stack>
       <StatusBar style="dark" />
     </AppProvider>
