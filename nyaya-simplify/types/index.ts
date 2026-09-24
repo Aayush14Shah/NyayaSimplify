@@ -97,3 +97,15 @@ export interface ChatResponse {
   answer: string;
   sourceClauseIds: number[];
 }
+
+/** A single message in the document Q&A chat (R9) */
+export type ChatMessageRole = 'user' | 'assistant';
+
+export interface ChatMessage {
+  id: string;
+  role: ChatMessageRole;
+  content: string;
+  timestamp: string;
+  sourceClauseIds?: number[];
+  isLoading?: boolean;
+}

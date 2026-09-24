@@ -55,7 +55,7 @@ Existing tools (ChatGPT, generic "legal simplifier" apps) can rewrite text into 
 
 We deliberately picked ONE domain instead of trying to cover "all legal documents":
 
-- Rental agreements mostly follow a small number of known templates (government registration formats, police tenant-verification formats, legal-service templates) — about 12-15 clause types repeat across almost every agreement, making the problem tractable for a semester project.
+- Rental agreements mostly follow a small number of known templates (government registration formats, police tenant-verification formats, legal-service templates) — about 16 clause types repeat across almost every agreement, making the problem tractable for a semester project.
 - It's a relatable problem — almost everyone signs a rental agreement at some point.
 - It's lower legal risk than property sale deeds (larger sums, more jurisdiction-specific law, harder-to-source seed documents).
 - Real seed documents are actually obtainable within our timeline (government portals, police portals, legal-service providers).
@@ -163,7 +163,8 @@ The exact journey of one document through the system, from scan to answer:
 **8.2 Collection Target**
 - 5-8 different rental agreement templates, at least 2 from government sources.
 - Extract every distinct clause manually into a shared spreadsheet — don't automate this step; too few, too varied documents for automated extraction to be reliable.
-- Expect to collect 250-300 real clauses, then scale to 500-600 total samples using AI-generated synthetic clause variations (Note: these numbers are provisional and may change once real data collection is underway), covering ~12-15 recurring clause types.
+- Expect to collect 250-300 real clauses, then scale to 500-600 total samples using AI-generated synthetic clause variations (Note: these numbers are provisional and may change once real data collection is underway), covering 16 recurring clause types.
+- **Residential properties only:** Do not include commercial lease agreements, as their standard clauses and risk baselines differ significantly.
 
 **Privacy note:** if using redacted personal agreements from friends/family, actually redact names, amounts, and addresses before anything goes into a shared spreadsheet or is sent to an LLM API.
 
@@ -192,9 +193,11 @@ Given the clause below, produce a JSON object with:
 2. level_adult: rewrite for an average adult with no legal background
 3. level_senior: rewrite for a senior citizen, plain, avoid dense
    numeric phrasing where possible
-4. clause_type: one of [rent_payment, security_deposit, termination,
-   maintenance, penalty, utilities, subletting, notice_period,
-   inspection, alterations, taxes, dispute_resolution, other]
+4. clause_type: one of [rent_payment, security_deposit, maintenance,
+   utilities, termination, notice_period, subletting_and_assignment,
+   inspection, alterations_and_fixtures, taxes_and_charges,
+   dispute_resolution, penalty_and_damages, registration_and_stamp_duty,
+   permitted_use_and_occupancy, renewal_option, other]
 5. risk_level: one of [safe, caution, risky] relative to standard
    rental-agreement practice
 6. risk_reason: one sentence justifying the risk_level
@@ -204,6 +207,8 @@ Given the clause below, produce a JSON object with:
 Clause: "<insert real seed clause text here>"
 Respond ONLY with valid JSON.
 ```
+
+*Note: General/universal clauses (e.g., nuisance, illegal activity, hazardous goods, pets, dietary restrictions, quiet possession) are intentionally folded into "other" for the per-document classifier, since they're covered separately by the general clauses reference module (Feature 1).*
 
 This base template works, but plain zero-shot use of it is the weakest option available — Section 10 covers concrete upgrades.
 
@@ -233,15 +238,31 @@ A companion file, `rental_clause_dataset_SAMPLE.xlsx`, uses this exact format (5
 
 | Column | Meaning |
 |---|---|
-| clause_id | Unique number for the row |
+| agreement_id | Unique identifier for the rental agreement |
+| district | The district where the property is located |
+| city_or_taluka | The city or taluka where the property is located |
+| language | Language of the agreement |
+| agreement_type | Type of the agreement (e.g., Lease, Leave and License) |
+| residential_or_commercial | Whether the property is residential or commercial |
+| furnished_status | Furnishing status (e.g., furnished, semi-furnished, unfurnished) |
+| agreement_date | Date the agreement was signed |
+| start_date | Start date of the lease |
+| end_date | End date of the lease |
+| rent_amount | Monthly rent amount |
+| deposit_amount | Security deposit amount |
+| notice_period | Required notice period for termination |
+| clause_number | Number or identifier of the clause within the agreement |
+| clause_category | Category used to train the clause classifier |
 | original_clause | Real clause text, copied exactly from a seed document |
-| source_template | Which document this clause came from |
-| level_teen / level_adult / level_senior | Simplified rewrites at each comprehension level |
-| clause_type | Category used to train the clause classifier |
-| risk_level | safe / caution / risky — used to train the risk classifier |
-| risk_reason | One-line explanation shown to the user |
-| consequence | What happens if the tenant doesn't comply |
-| reviewed | Yes/No — whether a teammate has checked this row |
+| obligation_holder | Who is responsible for the obligation (e.g., Tenant, Landlord) |
+| obligation_type | Type of obligation or condition |
+| amount_or_duration | Specific amount or duration mentioned in the clause |
+| condition | Any specific conditions attached to the clause |
+| exception | Exceptions to the rule described in the clause |
+| penalty_or_consequence | What happens if the clause is violated |
+| legal_verification_status | Status of legal verification of the clause |
+| personal_data_removed | Whether personally identifiable information has been redacted |
+| consent_status | Status of consent for using the document. Allowed values: Consent Obtained, Not Applicable, Not Obtainable, Pending. |
 
 **11.2 One Full Real Example Row**
 
@@ -249,16 +270,31 @@ Original clause (from a real template): *"The Owner may terminate this agreement
 
 | Column | Value |
 |---|---|
-| clause_id | 3 |
-| source_template | NGDRS_Chhattisgarh |
-| level_teen | The owner can end your rental agreement anytime, just by giving you 7 days notice — and they don't even have to say why. |
-| level_adult | The owner can terminate the agreement at any time with only 7 days notice, without needing to give a reason. |
-| level_senior | The owner can end this agreement whenever they want, giving you just 7 days notice, with no reason required. |
-| clause_type | termination |
-| risk_level | risky |
-| risk_reason | 7-day notice is far shorter than the standard 30-day minimum seen in most rental agreements, and gives the owner unrestricted termination rights. |
-| consequence | You could be asked to vacate with only 7 days warning, leaving very little time to find new housing. |
-| reviewed | Yes |
+| agreement_id | AGR-001 |
+| district | Raipur |
+| city_or_taluka | Raipur |
+| language | English |
+| agreement_type | Leave and License |
+| residential_or_commercial | Residential |
+| furnished_status | Semi-furnished |
+| agreement_date | 2024-01-01 |
+| start_date | 2024-01-05 |
+| end_date | 2024-12-31 |
+| rent_amount | 15000 |
+| deposit_amount | 30000 |
+| notice_period | 7 days |
+| clause_number | 3 |
+| clause_category | termination |
+| original_clause | The Owner may terminate this agreement at any time by giving the Tenant a notice period of 7 days, without assigning any reason whatsoever. |
+| obligation_holder | Owner |
+| obligation_type | Right to terminate |
+| amount_or_duration | 7 days |
+| condition | Without assigning any reason |
+| exception | None |
+| penalty_or_consequence | You could be asked to vacate with only 7 days warning, leaving very little time to find new housing. |
+| legal_verification_status | Verified |
+| personal_data_removed | Yes |
+| consent_status | Consent Obtained |
 
 This single spreadsheet feeds three different models: `original_clause → level_X` trains the simplification model, `original_clause → clause_type` trains the clause classifier, and `original_clause → risk_level` trains the risk classifier.
 
