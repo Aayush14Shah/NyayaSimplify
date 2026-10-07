@@ -9,7 +9,7 @@ import axios from 'axios';
 // hotspot/Wi-Fi always hits your real machine. If .env isn't set at all, we fall
 // back to the emulator defaults so nothing breaks for anyone still on an emulator.
 const ENV_URL = process.env.EXPO_PUBLIC_API_URL;
-const FALLBACK_URL = __DEV__ ? 'http://10.0.2.2:8000' : 'http://localhost:8000';
+const FALLBACK_URL = __DEV__ ? 'http://[IP_ADDRESS]:8000' : 'http://localhost:8000';
 const API_BASE_URL = ENV_URL ?? FALLBACK_URL;
 
 export const apiClient = axios.create({

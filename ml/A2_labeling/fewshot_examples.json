@@ -1,0 +1,187 @@
+{
+  "fewshot_version": "v1",
+  "status": "APPROVED - team reviewed",
+  "note": "All examples are from the TRAIN split. 9 examples: 3 safe / 3 caution / 3 risky, 9 different categories, 1 Gujarati. Labels are interleaved so no risk level is clustered at the end. Field order matches the output schema: reasoning comes before risk_level.",
+  "examples": [
+    {
+      "clause_id": "GJ-RAJKOT-2025-021_c5",
+      "clause_type": "notice_period",
+      "language": "English",
+      "original_clause": "5. NOTICE PERIOD: One month's notice from either side in writing will be sufficient to terminate this agreement and on such termination, the Licensee will hand over the vacant and peaceful possession back to the Licensor.",
+      "output": {
+        "normalized_clause": "5. NOTICE PERIOD: One month's notice from either side in writing will be sufficient to terminate this agreement and on such termination, the Licensee will hand over the vacant and peaceful possession back to the Licensor.",
+        "reasoning": "Notice is one month (30 days) and applies to both sides. Rubric notice_period: 30 days or more from both sides is safe.",
+        "risk_level": "safe",
+        "risk_reason": "One month's written notice from either side matches the standard seen in most rental agreements.",
+        "consequence": "Whoever wants to end the agreement must give the other side one month's written notice, and you must then hand back the empty flat.",
+        "level_teen": "Either you or the owner can end this agreement. Just tell the other person in writing one month before. When it ends, you must give back the empty house.",
+        "level_adult": "Either side can end this agreement by giving one month's written notice. Once it ends, the tenant must hand the empty property back to the owner peacefully.",
+        "level_senior": "You or the owner can end this agreement. Whoever wants to end it must inform the other in writing one month in advance. After that, you must return the house, empty, to the owner.",
+        "llm_clause_type": "notice_period",
+        "category_agrees": true,
+        "ambiguity_flag": false,
+        "confidence": "high"
+      }
+    },
+    {
+      "clause_id": "GJ-NADIAD-2022-009_c11",
+      "clause_type": "termination",
+      "language": "English",
+      "original_clause": "In case if the payment of License Fee is not paid in time or delayed or not paid due to any reason whatsoever, the Licensee has to vacate the premises immediately.",
+      "output": {
+        "normalized_clause": "In case if the payment of License Fee is not paid in time or delayed or not paid due to any reason whatsoever, the Licensee has to vacate the premises immediately.",
+        "reasoning": "Any delay in rent, for any reason, forces the tenant to vacate immediately. There is no written demand, no grace period and no time to pay. Rubric termination: immediate eviction for any delay is risky.",
+        "risk_level": "risky",
+        "risk_reason": "Even a short delay in rent lets the owner demand that you leave immediately, with no warning or time to pay.",
+        "consequence": "If your rent is late even once, you could be asked to leave the house at once.",
+        "level_teen": "You must pay rent on time. If you are late, even by a little, you have to leave the house right away.",
+        "level_adult": "If the rent is late or unpaid for any reason, the tenant must leave the property immediately. There is no grace period.",
+        "level_senior": "Pay your rent on time every month. If it is late for any reason, the owner can ask you to leave the house immediately, without giving you extra time.",
+        "llm_clause_type": "termination",
+        "category_agrees": true,
+        "ambiguity_flag": false,
+        "confidence": "high"
+      }
+    },
+    {
+      "clause_id": "GJ-AHMEDABAD-2024-017_c8",
+      "clause_type": "inspection",
+      "language": "English",
+      "original_clause": "That the Licensee shall permit the Licensor or his agents etc. to enter upon the demised premises for inspections and carry out repairs etc. as and when necessary.",
+      "output": {
+        "normalized_clause": "That the Licensee shall permit the Licensor or his agents etc. to enter upon the demised premises for inspections and carry out repairs etc. as and when necessary.",
+        "reasoning": "The owner or agents may enter 'as and when necessary'. No prior notice and no timing limits are mentioned. Rubric inspection: 'as and when necessary' with notice not mentioned is caution.",
+        "risk_level": "caution",
+        "risk_reason": "The owner can enter whenever they consider it necessary, and the clause does not require them to inform you first.",
+        "consequence": "You must let the owner or their agents in for checks or repairs, possibly without advance notice.",
+        "level_teen": "The owner, or people the owner sends, can come inside to check the house or fix things whenever they think it is needed. You have to let them in.",
+        "level_adult": "The owner or their agents may enter the property to inspect it or carry out repairs whenever they consider it necessary. The clause does not say they must inform you first.",
+        "level_senior": "The owner, or someone sent by the owner, may come into the house to check it or do repairs when they feel it is needed. You must allow this. The agreement does not say they will tell you before coming.",
+        "llm_clause_type": "inspection",
+        "category_agrees": true,
+        "ambiguity_flag": false,
+        "confidence": "high"
+      }
+    },
+    {
+      "clause_id": "GJ-SURAT-2022-014_c12",
+      "clause_type": "security_deposit",
+      "language": "English",
+      "original_clause": "That the Lessee has paid to the Lessor a sum of 6,000 (Six Thousand Only) as deposit, free of interest. The said deposit shall be returned to the Lessee simultaneously with the Lessee vacating the said premises. In the event of failure on the part of the Lessor to refund the said deposit amount to the Lessee as aforesaid, the Lessee shall be entitled to continue to use and occupy the said premises without payment of any rent until the Lessor refunds the said amount.",
+      "output": {
+        "normalized_clause": "That the Lessee has paid to the Lessor a sum of 6,000 (Six Thousand Only) as deposit, free of interest. The said deposit shall be returned to the Lessee simultaneously with the Lessee vacating the said premises. In the event of failure on the part of the Lessor to refund the said deposit amount to the Lessee as aforesaid, the Lessee shall be entitled to continue to use and occupy the said premises without payment of any rent until the Lessor refunds the said amount.",
+        "reasoning": "Deposit is 6,000 against 6,000 rent, i.e. 1x, within the 2x norm. It is refunded on the day of vacating, and if not, the tenant may stay rent-free until it is. Rubric security_deposit: safe; general rule: tenant-favourable clause.",
+        "risk_level": "safe",
+        "risk_reason": "The deposit is only one month's rent and must be returned when you leave; if it isn't, you can stay rent-free until it is, which is better than usual.",
+        "consequence": "If the owner does not return your deposit when you move out, you may keep living there without paying rent until it is returned.",
+        "level_teen": "You paid ₹6,000 as a deposit. No interest is added. You get it back when you leave. If the owner doesn't return it, you can keep living there without paying rent until you get it.",
+        "level_adult": "The tenant has paid an interest-free deposit of ₹6,000, which must be returned on the day they move out. If the owner fails to refund it, the tenant may keep living there rent-free until it is refunded.",
+        "level_senior": "You have given the owner ₹6,000 as a deposit. No interest will be paid on it. The owner must give it back on the day you leave the house. If the owner does not return it, you may continue to stay in the house without paying rent until you get your money back.",
+        "llm_clause_type": "security_deposit",
+        "category_agrees": true,
+        "ambiguity_flag": false,
+        "confidence": "high"
+      }
+    },
+    {
+      "clause_id": "GJ-GANDHINAGAR-2024-024_c6C-ii",
+      "clause_type": "penalty_and_damages",
+      "language": "English",
+      "original_clause": "It has also been agreed by both the RENTOR and the LESSEE that, in the event of earlier termination of this agreement before the Lock-In-Period of 11 (Eleven) Months by the LESSEE, the LESSEE will pay to the RENTOR 2 (Two) Month's rent (deposit) as penalty / compensation without any dispute for the earlier termination of this agreement.",
+      "output": {
+        "normalized_clause": "It has also been agreed by both the RENTOR and the LESSEE that, in the event of earlier termination of this agreement before the Lock-In-Period of 11 (Eleven) Months by the LESSEE, the LESSEE will pay to the RENTOR 2 (Two) Month's rent (deposit) as penalty / compensation without any dispute for the earlier termination of this agreement.",
+        "reasoning": "The lock-in covers the whole 11-month term, and leaving early costs the tenant 2 months' rent. Rubric penalty_and_damages: forfeit of 2 or more months' rent, or a lock-in covering the whole term, is risky.",
+        "risk_level": "risky",
+        "risk_reason": "You cannot leave at any point during the 11-month term without paying 2 months' rent as a penalty, which is stricter than usual.",
+        "consequence": "If you leave before 11 months, you must pay the owner 2 months' rent as a penalty.",
+        "level_teen": "You have to stay for the full 11 months. If you leave earlier, you must pay the owner 2 months of rent as a fine.",
+        "level_adult": "There is an 11-month lock-in period. If the tenant ends the agreement before 11 months, they must pay the owner 2 months' rent as a penalty, without dispute.",
+        "level_senior": "You have agreed to stay for the full 11 months. If you leave before that, you will have to pay the owner an amount equal to 2 months' rent as a penalty.",
+        "llm_clause_type": "penalty_and_damages",
+        "category_agrees": true,
+        "ambiguity_flag": false,
+        "confidence": "high"
+      }
+    },
+    {
+      "clause_id": "GJ-RAJKOT-2025-021_c6",
+      "clause_type": "renewal_option",
+      "language": "English",
+      "original_clause": "6. RENEWAL OPTION: That the Licensor have the option to renew this agreement for another interval of 11 months and if this agreement will be renewed further, the License Fee will be increase cumulatively.",
+      "output": {
+        "normalized_clause": "6. RENEWAL OPTION: That the Licensor have the option to renew this agreement for another interval of 11 months and if this agreement will be renewed further, the License Fee will be increase cumulatively.",
+        "reasoning": "Only the Licensor has the option to renew. The fee 'will be increased cumulatively' but no percentage is given. Rubric renewal_option: landlord-only renewal and an increase with no figure are caution.",
+        "risk_level": "caution",
+        "risk_reason": "Only the owner decides whether to renew, and the rent increase on renewal has no stated limit.",
+        "consequence": "At renewal time, the owner may refuse to renew or raise the rent by any amount.",
+        "level_teen": "Only the owner can decide to continue this agreement for another 11 months. If it continues, the rent will go up, but it doesn't say by how much.",
+        "level_adult": "Only the owner has the right to renew this agreement for another 11 months. If it is renewed, the rent will increase each time, but no percentage is fixed.",
+        "level_senior": "Whether this agreement continues for another 11 months is the owner's choice. If it continues, the monthly rent will be increased, and the agreement does not say how big the increase will be.",
+        "llm_clause_type": "renewal_option",
+        "category_agrees": true,
+        "ambiguity_flag": false,
+        "confidence": "high"
+      }
+    },
+    {
+      "clause_id": "GJ-NADIAD-2022-009_c14",
+      "clause_type": "other",
+      "language": "English",
+      "original_clause": "That the Licensee shall not keep any hazardous or inflammable items/goods etc. in the said premises which is prohibited by the Law.",
+      "output": {
+        "normalized_clause": "That the Licensee shall not keep any hazardous or inflammable items/goods etc. in the said premises which is prohibited by the Law.",
+        "reasoning": "A standard ban on keeping hazardous or inflammable goods prohibited by law. It gives the owner no unusual power. Rubric other: standard covenants are safe.",
+        "risk_level": "safe",
+        "risk_reason": "This is a standard safety rule found in most rental agreements.",
+        "consequence": "If you store dangerous or illegal items in the house, you will be breaking the agreement.",
+        "level_teen": "Don't keep dangerous things in the house, like things that catch fire easily, if the law doesn't allow them.",
+        "level_adult": "The tenant must not store any hazardous or inflammable goods in the property that are prohibited by law.",
+        "level_senior": "Please do not keep any dangerous items in the house, such as things that can easily catch fire, if the law does not allow them.",
+        "llm_clause_type": "other",
+        "category_agrees": true,
+        "ambiguity_flag": false,
+        "confidence": "high"
+      }
+    },
+    {
+      "clause_id": "GJ-AHMEDABAD-2025-012_c2",
+      "clause_type": "rent_payment",
+      "language": "Gujarati",
+      "original_clause": "પ્રથમ માસ તારીખ-૦૧-૦૫-૨૦૨૫ ના શરૂ થયેલો ગણવાનો રહેશે. તેમજ દર માસે ૦૧ થી ૦૫ તારીખે સુધીમાં લાયસન્સ ફી આપવાની રહેશે. જેમા વિલંબ થાય તો લાયસન્સર તુરંત મીલકત નો કબજો પરત લેવા લાયકાત ધરાવે છે.",
+      "output": {
+        "normalized_clause": "The first month shall be counted as having started on 01-05-2025. The license fee must be paid between the 1st and the 5th of every month. If there is any delay in this, the Licensor is entitled to immediately take back possession of the property.",
+        "reasoning": "The due date (1st-5th) matches the norm, but any delay lets the owner take back the property immediately, with no written demand or time to pay. The rubric's termination rule applies even though the clause is about rent payment: immediate eviction for any delay is risky.",
+        "risk_level": "risky",
+        "risk_reason": "Rent is due by the 5th, but even a short delay lets the owner take the house back immediately, with no warning or time to pay.",
+        "consequence": "If your rent is paid after the 5th, the owner can take back the house right away.",
+        "level_teen": "Pay the rent between the 1st and 5th of every month. If you are late, the owner can take the house back right away.",
+        "level_adult": "The first month starts on 1 May 2025. Rent must be paid between the 1st and 5th of each month. If it is late, the owner can immediately take back the property.",
+        "level_senior": "Your first month starts on 1 May 2025. Please pay the rent between the 1st and the 5th of every month. If the payment is late, the owner has the right to take the house back from you immediately.",
+        "llm_clause_type": "rent_payment",
+        "category_agrees": true,
+        "ambiguity_flag": false,
+        "confidence": "high"
+      }
+    },
+    {
+      "clause_id": "GJ-GANDHINAGAR-2024-024_c6",
+      "clause_type": "taxes_and_charges",
+      "language": "English",
+      "original_clause": "6. OTHER CHARGES: the Maintenance Charges and Municipal Corporation Tax of the licensed premises is payable by the Lessee.",
+      "output": {
+        "normalized_clause": "6. OTHER CHARGES: the Maintenance Charges and Municipal Corporation Tax of the licensed premises is payable by the Lessee.",
+        "reasoning": "The tenant pays both society maintenance and municipal property tax. In most agreements the owner pays the municipal tax. Rubric taxes_and_charges: tenant paying municipal tax or maintenance on top of rent is caution.",
+        "risk_level": "caution",
+        "risk_reason": "You must pay the municipal property tax, which the owner usually pays, plus society maintenance on top of your rent.",
+        "consequence": "Your monthly cost will be higher than the rent alone, because the tax and maintenance bills are yours to pay.",
+        "level_teen": "Besides rent, you also have to pay the society maintenance and the property tax to the city. Usually the owner pays the tax.",
+        "level_adult": "The tenant must pay the society maintenance charges and the municipal property tax, in addition to the rent. The owner normally pays this tax.",
+        "level_senior": "Apart from the monthly rent, you will also have to pay the society maintenance charges and the city's property tax for this house. In most agreements, the owner pays this tax, not the tenant.",
+        "llm_clause_type": "taxes_and_charges",
+        "category_agrees": true,
+        "ambiguity_flag": false,
+        "confidence": "high"
+      }
+    }
+  ]
+}
