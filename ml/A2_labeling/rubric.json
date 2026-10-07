@@ -1,0 +1,115 @@
+{
+  "rubric_version": "v1",
+  "approved_on": "2026-10-05",
+  "derived_from": "383 train-split rows (15 agreements, Gujarat, residential). Test split not used.",
+  "perspective": "Always judge risk from the TENANT's point of view.",
+  "labels": {
+    "safe": "Matches or is better than the normal practice seen in the dataset.",
+    "caution": "Somewhat different from normal, vague, or one-sided; worth noticing but not alarming.",
+    "risky": "Significantly disadvantages the tenant compared with normal practice."
+  },
+  "norms": {
+    "notice_period": "30 days from both sides (12 of 15 agreements; 2 use 2 months)",
+    "deposit_to_rent_ratio": "up to 2x monthly rent (12 of 14 agreements with a known deposit)",
+    "deposit_refund": "refunded on vacating, minus genuine dues",
+    "lock_in": "none (11 of 15), or max 6 months with 1 month's fee forfeited",
+    "rent_increase_on_renewal": "up to 10%, amount stated",
+    "rent_due_date": "by the 5th-10th of the month, in advance",
+    "eviction_for_unpaid_rent": "written demand plus time to pay",
+    "termination_for_breach": "notice plus reasonable time to fix",
+    "inspection": "reasonable time with prior notice",
+    "repairs": "minor = tenant, major/structural = landlord",
+    "property_tax": "paid by landlord (7 of 8)",
+    "utilities": "tenant pays own metered consumption",
+    "lease_term": "11 months (10 of 15)"
+  },
+  "general_rules": [
+    "One-sided power: if a right exists only for the landlord, move the label up one level.",
+    "Vague wording ('as and when necessary', 'at landlord's discretion', an increase with no figure) is at least caution.",
+    "Tenant-favourable clauses are safe; risk_reason may say the clause is better than usual.",
+    "If the clause contradicts itself or the rest of the agreement, label caution and set ambiguity_flag = true.",
+    "If genuinely torn between two levels, choose caution and set confidence = low."
+  ],
+  "categories": {
+    "notice_period": {
+      "safe": "30 days or more, from both sides.",
+      "caution": "15-29 days; or notice required only from the tenant.",
+      "risky": "Under 15 days, or no notice needed."
+    },
+    "termination": {
+      "safe": "Landlord must give written notice plus at least 1 month to fix a default or breach.",
+      "caution": "Eviction after 2-3 months of unpaid rent; 1 month's notice for breach.",
+      "risky": "Immediate eviction for any delay; under 7 days to fix a breach (e.g. 24 hours); landlord may take possession of a locked flat without notice (abandonment clause)."
+    },
+    "security_deposit": {
+      "safe": "Unfurnished: up to 2x monthly rent. Furnished: up to 3x. Refunded on vacating minus genuine dues.",
+      "caution": "Unfurnished: over 2x up to 3x. Furnished: over 3x up to 4x. Or refund date not stated, or vague deduction rights.",
+      "risky": "Unfurnished: over 3x. Furnished: over 4x. Or deposit forfeited in full / non-refundable."
+    },
+    "penalty_and_damages": {
+      "safe": "Deductions only for actual damage beyond normal wear and tear.",
+      "caution": "Lock-in of up to 6 months with at most 1 month's rent forfeited (including a mutual lock-in that binds both sides); very broad indemnity (e.g. 'consequential' losses); unstated deduction amount.",
+      "risky": "Forfeit of 2 or more months' rent; lock-in covering the whole term; full deposit forfeited on any breach."
+    },
+    "rent_payment": {
+      "safe": "Fixed amount, due by the 5th-10th; no late fee.",
+      "caution": "Rent can rise with no cap stated; 'no discount even in lockdown'; a late fee with a grace period that totals 2% of monthly rent per month or less.",
+      "risky": "Late fee above 2% of monthly rent per month."
+    },
+    "renewal_option": {
+      "safe": "Renewal by mutual consent with an increase of 10% or less.",
+      "caution": "Only the landlord decides renewal; increase with no figure stated.",
+      "risky": "Increase above 10% per year."
+    },
+    "inspection": {
+      "safe": "Entry at a reasonable time with prior notice.",
+      "caution": "Reasonable time, notice not mentioned; 'as and when necessary'.",
+      "risky": "Entry at any time without notice."
+    },
+    "maintenance": {
+      "safe": "Minor repairs by tenant, major/structural by landlord.",
+      "caution": "Repair split unclear.",
+      "risky": "Tenant pays for all repairs, including structural."
+    },
+    "taxes_and_charges": {
+      "safe": "Landlord pays property / municipal tax.",
+      "caution": "Tenant pays municipal tax or society maintenance on top of rent.",
+      "risky": "Tenant pays the landlord's old unpaid dues."
+    },
+    "utilities": {
+      "safe": "Tenant pays own metered consumption.",
+      "caution": "Tenant pays the landlord a share with no meter or rate stated.",
+      "risky": null
+    },
+    "lease_term": {
+      "safe": "Clear start date and length.",
+      "caution": "Dates or durations contradict each other (also set ambiguity_flag).",
+      "risky": null
+    },
+    "alterations_and_fixtures": {
+      "safe": "Standard restriction: no structural changes without consent; return fixtures in same condition.",
+      "caution": "Unusual limits or tenant bears all repair of provided items regardless of cause.",
+      "risky": null
+    },
+    "subletting_and_assignment": {
+      "safe": "Standard ban on subletting / assignment.",
+      "caution": "Unusual limits.",
+      "risky": null
+    },
+    "permitted_use_and_occupancy": {
+      "safe": "Residential use only; tenant and family.",
+      "caution": "Unusual limits, e.g. guests limited to 1 week.",
+      "risky": null
+    },
+    "dispute_resolution": {
+      "safe": "Local court jurisdiction, or mutual settlement / arbitration.",
+      "caution": "Unusual cost-shifting or forum terms.",
+      "risky": "Landlord alone picks the arbitrator, or the tenant gives up the right to go to court."
+    },
+    "other": {
+      "safe": "Standard covenants (nuisance, hazardous goods, illegal activity, quiet use).",
+      "caution": "Unusual obligations beyond standard covenants.",
+      "risky": "Gives the landlord unusual unilateral power (e.g. immediate eviction for a minor issue), or makes the tenant liable for losses outside their control."
+    }
+  }
+}

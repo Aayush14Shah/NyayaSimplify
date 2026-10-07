@@ -66,6 +66,7 @@ Because rental agreements are structurally repetitive, we do **not** need deep l
 - **Regional/jurisdictional variation.** Rental law and standard clauses differ by state/country. If seed documents come from one region, the "normal" baseline is only valid there — say so.
 - **Small sample size.** ~5-8 real templates will likely yield 250-300 real clauses, then scale to 500-600 total samples using AI-generated synthetic clause variations (Note: these numbers are provisional and may change once real data collection is underway). That's enough to fine-tune a small pre-trained model (the whole point of fine-tuning vs. training from scratch) but is not enough to claim strong generalization. The model learned to recognize patterns *as our team defined them*, from a small, possibly biased sample — not an objective legal truth.
 - **Golden rule for the whole team:** the *original* clause text must always come from a real document. We never let an AI invent the "original" clause — only the simplified/labeled version is AI-assisted. If an examiner realizes the model was trained on AI-generated fake clauses labeled by another AI, the entire evaluation story collapses. Guard this rule strictly.
+- **Category substitution.** The originally planned registration_and_stamp_duty class had zero real examples across the residential agreements collected, because Gujarat residential leave-and-licence agreements are executed on e-stamp paper and notarised rather than registered, so stamp duty appears on the certificate, not as a clause. It was replaced with lease_term, which occurs in nearly every agreement. Stamp duty is still handled by the app's Stamp Duty feature through a manually researched rate table, not through the clause classifier.
 
 ---
 
@@ -196,7 +197,7 @@ Given the clause below, produce a JSON object with:
 4. clause_type: one of [rent_payment, security_deposit, maintenance,
    utilities, termination, notice_period, subletting_and_assignment,
    inspection, alterations_and_fixtures, taxes_and_charges,
-   dispute_resolution, penalty_and_damages, registration_and_stamp_duty,
+   dispute_resolution, penalty_and_damages, lease_term,
    permitted_use_and_occupancy, renewal_option, other]
 5. risk_level: one of [safe, caution, risky] relative to standard
    rental-agreement practice
@@ -209,6 +210,8 @@ Respond ONLY with valid JSON.
 ```
 
 *Note: General/universal clauses (e.g., nuisance, illegal activity, hazardous goods, pets, dietary restrictions, quiet possession) are intentionally folded into "other" for the per-document classifier, since they're covered separately by the general clauses reference module (Feature 1).*
+
+*Note: lease_term covers only the agreement's duration, commencement date and/or end date (e.g. '11 months commencing from 01/12/2025'). Extending the term belongs to renewal_option; ending it early belongs to termination; lock-in restrictions stay where they are currently mapped (termination / notice_period / penalty_and_damages). Where a single clause combines the term with a renewal sentence, label it lease_term if the term is the clause's main subject. lease_term replaced the original registration_and_stamp_duty class — see Section 3 caveats.*
 
 This base template works, but plain zero-shot use of it is the weakest option available — Section 10 covers concrete upgrades.
 
