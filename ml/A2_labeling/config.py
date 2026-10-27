@@ -26,12 +26,12 @@ _tb = os.getenv("GEMINI_THINKING_BUDGET", "0")
 THINKING_BUDGET = int(_tb) if _tb.strip() else None
 
 # ---------- versions (bump PROMPT_VERSION whenever prompt_builder.py changes) ----------
-PROMPT_VERSION = "p1"
+PROMPT_VERSION = "p3-lite"
 
 # ---------- sampling ----------
 MAIN_TEMPERATURE = 0.0      # main label: consistent
 VOTE_TEMPERATURE = 0.7      # extra risk votes: allowed to vary
-N_EXTRA_VOTES    = 2        # main + 2 votes = 3 risk opinions per clause
+N_EXTRA_VOTES    = 1        # main + 2 votes = 3 risk opinions per clause
 
 # ---------- rate limiting / retries ----------
 REQUESTS_PER_MINUTE = int(os.getenv("GEMINI_RPM", "8"))   # stay under the free-tier RPM
