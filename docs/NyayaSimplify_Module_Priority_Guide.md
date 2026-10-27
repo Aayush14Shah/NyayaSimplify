@@ -162,7 +162,7 @@ Displays estimated stamp duty (from a manually-researched per-state rate
 table applied to the rent/duration already extracted) and a
 required-documents checklist per state/city. The state-wise data table
 is manual research, not an API --- assign this early so research time
-doesn\'t block the UI later.
+doesn\'t block the UI later. This feature does not depend on the clause classifier — there is no stamp-duty clause class, because residential agreements record stamp duty on the e-stamp certificate rather than in a clause.
 
 *Depends on: R6 (for extracted rent/duration)*
 
@@ -203,9 +203,9 @@ actually done --- don\'t skip ahead.
 
 **A1. Data Collection & Clause Spreadsheet** **P0** **AML**
 
-Collect 5--8 real rental-agreement templates (≥ 2 from government
+Collect 5--8 real residential rental-agreement templates (≥ 2 from government
 sources), manually extract every distinct clause into the shared
-spreadsheet. Target is to collect 250-300 real clauses, then scale to 500-600 total samples using AI-generated synthetic clause variations (Note: these numbers are provisional and may change once real data collection is underway). Not code, but the true critical path --- everything else in
+spreadsheet. Target is to collect 250-300 real clauses, then scale to 500-600 total samples using AI-generated synthetic clause variations (Note: these numbers are provisional and may change once real data collection is underway). Note: Do not include commercial agreements. Not code, but the true critical path --- everything else in
 this track depends on it. Redact personal documents before they touch
 any spreadsheet or LLM API.
 
@@ -215,7 +215,7 @@ any spreadsheet or LLM API.
 
 Script that sends each real clause to an LLM using few-shot prompting (not zero-shot) with the fixed prompt template to clearly distinguish it from A10's zero-shot baseline comparison. It saves the structured JSON response (teen/adult/senior
 rewrites, clause_type, risk_level, risk_reason, consequence) into the
-dataset, plus the human-review pass on ~25--30% of rows.
+dataset, plus the human-review pass on ~25--30% of rows. The clause_type enum uses lease_term in place of the original registration_and_stamp_duty class (see Master Doc Section 9.2 for the boundary definition).
 
 *Depends on: A1*
 
@@ -237,7 +237,7 @@ OCR\'d text into individual clauses. Plain code logic, no model.
 **A5. Clause Classifier** **P1** **AML**
 
 DistilBERT fine-tuned on original_clause → clause_type from the dataset
-(rent_payment, termination, security_deposit, etc.).
+(16 classes, e.g. rent_payment, termination, security_deposit, lease_term).
 
 *Depends on: A2*
 
@@ -326,7 +326,7 @@ swap in the real endpoint once A9 is ready.
 
 React (R8, R12) renders the checklists; the rent amount and agreement
 duration they auto-fill from come out of AML\'s clause
-segmentation/classification (A4--A5). Until that\'s reliable, let the
+segmentation/classification (A4--A5). Specifically, the agreement duration comes from the clause classified as lease_term, and the rent amount from rent_payment. Until that\'s reliable, let the
 user type rent/duration manually as a fallback --- don\'t block the
 whole feature on extraction accuracy.
 
