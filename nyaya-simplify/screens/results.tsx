@@ -175,7 +175,7 @@ export default function ResultsScreen() {
             >
               <Ionicons
                 name="checkbox-outline"
-                size={22}
+                size={18}
                 color={Colors.primary}
               />
             </View>
@@ -206,7 +206,7 @@ export default function ResultsScreen() {
             >
               <Ionicons
                 name="chatbubble-ellipses-outline"
-                size={22}
+                size={18}
                 color="#047857"
               />
             </View>
@@ -385,7 +385,8 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.lg,
     borderWidth: 1,
     borderColor: Colors.border,
-    padding: Spacing.md,
+    paddingVertical: Spacing.sm,
+    paddingHorizontal: Spacing.md,
     ...Shadows.card,
   },
   quickActionChecklist: {
@@ -397,9 +398,9 @@ const styles = StyleSheet.create({
     borderLeftColor: '#047857',
   },
   quickActionIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
+    width: 32,
+    height: 32,
+    borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -408,15 +409,15 @@ const styles = StyleSheet.create({
   },
   quickActionTitle: {
     fontSize: FontSize.sm,
-    fontWeight: '700',
+    fontWeight: '600',
     color: Colors.text,
-    lineHeight: 18,
+    lineHeight: 16,
   },
   quickActionSubtitle: {
     fontSize: FontSize.xs,
     color: Colors.textSecondary,
-    marginTop: 2,
-    lineHeight: 16,
+    marginTop: 1,
+    lineHeight: 14,
   },
 
   // Section title

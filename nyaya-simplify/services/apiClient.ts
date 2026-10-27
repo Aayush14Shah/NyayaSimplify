@@ -13,7 +13,7 @@ const FALLBACK_URL = __DEV__ ? 'http://10.0.2.2:8000' : 'http://localhost:8000';
 const API_BASE_URL = ENV_URL ?? FALLBACK_URL;
 
 export const apiClient = axios.create({
-  baseURL: API_BASE_URL,
+  baseURL: API_BASE_URL,  
   timeout: 30_000,
   headers: { 'Content-Type': 'application/json' },
 });
