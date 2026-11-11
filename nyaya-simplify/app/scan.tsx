@@ -169,10 +169,19 @@ export default function ScanScreen() {
         pathname: '/processing',
         params: { documentId: response.documentId },
       });
-    } catch {
+    } catch (err) {
+      // Surface the real cause. Without this, "server not reachable" (backend not
+      // started, bound to 127.0.0.1 only, or the phone on a different Wi-Fi) looks
+      // identical to an upload the server rejected - the generic line hid both.
+      const e = err as { message?: string; code?: string; response?: { status?: number } };
+      const detail = e?.response?.status
+        ? `The server answered with HTTP ${e.response.status}.`
+        : e?.code === 'ECONNABORTED'
+          ? 'The upload timed out before the server answered.'
+          : e?.message ?? 'Unknown error.';
       Alert.alert(
         'Upload Failed',
-        'Could not process your document. Please check your connection and try again.',
+        `Could not process your document.\n\nReason: ${detail}\n\nMake sure the backend is running and your phone is on the same Wi-Fi.`,
       );
     } finally {
       setIsSubmitting(false);

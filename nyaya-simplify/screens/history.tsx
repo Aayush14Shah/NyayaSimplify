@@ -13,6 +13,7 @@ import {
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 
+import { JourneyProgressBar } from '@/components/JourneyProgressBar';
 import { Colors, FontSize, Spacing, BorderRadius } from '@/constants/theme';
 import { useAppContext } from '@/contexts/AppContext';
 import { mockDocuments } from '@/mock/mockData';
@@ -53,18 +54,26 @@ export default function HistoryScreen() {
 
   if (documents.length === 0) {
     return (
-      <View style={styles.emptyContainer}>
-        <Ionicons name="time-outline" size={64} color={Colors.border} />
-        <Text style={styles.emptyTitle}>No documents yet</Text>
-        <Text style={styles.emptyText}>
-          Scan or upload a rental agreement to see it here
-        </Text>
+      <View style={styles.container}>
+        <View style={styles.journeyWrap}>
+          <JourneyProgressBar />
+        </View>
+        <View style={styles.emptyContainer}>
+          <Ionicons name="time-outline" size={64} color={Colors.border} />
+          <Text style={styles.emptyTitle}>No documents yet</Text>
+          <Text style={styles.emptyText}>
+            Scan or upload a rental agreement to see it here
+          </Text>
+        </View>
       </View>
     );
   }
 
   return (
     <View style={styles.container}>
+      <View style={styles.journeyWrap}>
+        <JourneyProgressBar />
+      </View>
       <FlatList
         data={documents}
         keyExtractor={(item) => item.id}
@@ -86,6 +95,11 @@ const styles = StyleSheet.create({
   },
   list: {
     padding: Spacing.md,
+    paddingTop: Spacing.sm,
+  },
+  journeyWrap: {
+    paddingHorizontal: Spacing.md,
+    paddingTop: Spacing.md,
   },
 
   // Document card

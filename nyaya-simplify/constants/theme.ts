@@ -1,7 +1,7 @@
 // ---------------------------------------------------------------------------
 // NyayaSimplify — Design tokens / theme constants
 // ---------------------------------------------------------------------------
-import type { ClauseType, RiskLevel } from '@/types';
+import type { ClauseType, ComprehensionLevel, RiskLevel } from '@/types';
 
 export const Colors = {
   primary: '#1565C0',
@@ -121,6 +121,34 @@ export const RISK_META: Record<RiskLevel, RiskMetaTokens> = {
     color: Colors.risky,
     background: Colors.riskyBackground,
     summary: 'Potential red flag for tenants',
+  },
+};
+
+/**
+ * Reading-level presentation tokens. Labels describe the reading effort, not
+ * the reader (no age terms), and are the single source of truth for the UI.
+ * The level itself can only be changed in Settings.
+ */
+export interface ComprehensionMetaTokens {
+  label: string;
+  description: string;
+}
+
+export const COMPREHENSION_META: Record<
+  ComprehensionLevel,
+  ComprehensionMetaTokens
+> = {
+  teen: {
+    label: 'Simple',
+    description: 'Simple words and short sentences',
+  },
+  adult: {
+    label: 'Standard',
+    description: 'Plain language, no legal background needed',
+  },
+  senior: {
+    label: 'Extra Clear',
+    description: 'Extra clear wording that avoids dense numbers',
   },
 };
 

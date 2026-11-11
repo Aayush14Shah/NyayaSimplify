@@ -3,7 +3,7 @@
 // "Full risk explanation and consequence text for a single tapped clause."
 // — Module Priority Guide §R7
 // ---------------------------------------------------------------------------
-import { useState } from 'react';
+import { useCallback } from 'react';
 import {
   Pressable,
   ScrollView,
@@ -11,12 +11,12 @@ import {
   Text,
   View,
 } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 
-import { ComprehensionToggle } from '@/components/ComprehensionToggle';
 import { PressableScale } from '@/components/PressableScale';
+import { ReadingLevelBadge } from '@/components/ReadingLevelBadge';
 import { RiskBadge } from '@/components/RiskBadge';
 import {
   BorderRadius,
@@ -28,22 +28,38 @@ import {
   Spacing,
 } from '@/constants/theme';
 import { useAppContext } from '@/contexts/AppContext';
-import type { ComprehensionLevel } from '@/types';
+
+/**
+ * Coverage heuristic: a clause only counts as "read" after the user has dwelt
+ * on this screen for this long. Stops the checklist from being gamed by
+ * tapping in and immediately backing out.
+ */
+const CLAUSE_DWELL_MS = 4000;
 
 export default function ClauseDetailScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { clauseId } = useLocalSearchParams<{ clauseId?: string }>();
-  const { currentDocument, comprehensionLevel: globalLevel } = useAppContext();
+  const { currentDocument, comprehensionLevel, markClauseViewed } =
+    useAppContext();
 
   const clause = currentDocument?.clauses.find(
     (c) => c.id === Number(clauseId),
   );
+  const documentId = currentDocument?.id;
+  const clauseNumber = clause?.id;
 
-  // R7 uses its own local comprehension level so deep-reading a clause does
-  // not change the user's global preference on the Results screen.
-  const [localLevel, setLocalLevel] =
-    useState<ComprehensionLevel>(globalLevel);
+  // ---- Coverage: count this clause as read after a focused dwell ----------
+  useFocusEffect(
+    useCallback(() => {
+      if (documentId === undefined || clauseNumber === undefined) return;
+      const id = setTimeout(
+        () => markClauseViewed(documentId, clauseNumber),
+        CLAUSE_DWELL_MS,
+      );
+      return () => clearTimeout(id);
+    }, [documentId, clauseNumber, markClauseViewed]),
+  );
 
   // ---- Empty / error state ----------------------------------------------
   if (!currentDocument || !clause) {
@@ -135,11 +151,8 @@ export default function ClauseDetailScreen() {
           </View>
         </View>
 
-        {/* ---- Comprehension toggle (local to this screen) ---------------- */}
-        <View style={styles.toggleWrap}>
-          <Text style={styles.toggleLabel}>Reading level for this clause</Text>
-          <ComprehensionToggle value={localLevel} onChange={setLocalLevel} />
-        </View>
+        {/* ---- Reading level (read-only; change it in Settings) ----------- */}
+        <ReadingLevelBadge style={styles.levelWrap} />
 
         {/* ---- Simplified clause ------------------------------------------ */}
         <View style={styles.sectionCard}>
@@ -148,7 +161,7 @@ export default function ClauseDetailScreen() {
             says, simply
           </Text>
           <Text style={styles.simplified} selectable>
-            {clause.simplified[localLevel]}
+            {clause.simplified[comprehensionLevel]}
           </Text>
         </View>
 
@@ -303,17 +316,9 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
 
-  // Toggle
-  toggleWrap: {
-    paddingBottom: Spacing.md,
-  },
-  toggleLabel: {
-    fontSize: FontSize.xs,
-    fontWeight: '700',
-    letterSpacing: 0.4,
-    textTransform: 'uppercase',
-    color: Colors.textSecondary,
-    marginBottom: 6,
+  // Reading level (read-only)
+  levelWrap: {
+    marginBottom: Spacing.md,
   },
 
   // Section card (shared across all info blocks)

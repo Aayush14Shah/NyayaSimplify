@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
+import { JourneyProgressBar } from '@/components/JourneyProgressBar';
 import { Colors, FontSize, Spacing, BorderRadius } from '@/constants/theme';
 
 export default function HomeScreen() {
@@ -31,6 +32,9 @@ export default function HomeScreen() {
           Understand your rental agreement before you sign
         </Text>
       </View>
+
+      {/* ---- R8 journey checklist progress (top of screen) ---- */}
+      <JourneyProgressBar variant="hero" style={styles.journeySpacing} />
 
       {/* ---- Disclaimer Banner ---- */}
       <View style={styles.disclaimerBanner}>
@@ -158,6 +162,11 @@ const styles = StyleSheet.create({
     color: Colors.textSecondary,
     marginTop: Spacing.xs,
     textAlign: 'center',
+  },
+
+  // R8 journey progress card
+  journeySpacing: {
+    marginBottom: Spacing.lg,
   },
 
   // Disclaimer banner

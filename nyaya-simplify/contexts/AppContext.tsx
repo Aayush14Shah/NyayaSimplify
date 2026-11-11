@@ -2,8 +2,19 @@
 // NyayaSimplify — App-wide state (React Context)
 // "React Context API (Redux is unnecessary at this scope)" — Master Doc §6
 // ---------------------------------------------------------------------------
-import React, { createContext, useContext, useState, type ReactNode } from 'react';
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useState,
+  type ReactNode,
+} from 'react';
 import type { ChatMessage, ComprehensionLevel, Document } from '@/types';
+import {
+  generateProcessChecklist,
+  type PhaseId,
+  type ProcessStep,
+} from '@/constants/checklistRules';
 
 interface AppContextType {
   /** Currently selected comprehension level */
@@ -23,15 +34,25 @@ interface AppContextType {
   isLoading: boolean;
   setIsLoading: (loading: boolean) => void;
 
-  /** R8 — Toggle a checklist item completed/uncompleted per document */
-  updateChecklistItem: (
-    documentId: string,
-    itemId: string,
-    completed: boolean,
-  ) => void;
+  /** R8 — The single Sign-Safe journey checklist (global; scan → move-in).
+   *  Lives outside any document so it can start at 0 on Home and keep
+   *  growing as the user moves through the app. */
+  journeyChecklist: ProcessStep[];
+  /** R8 — Tick / untick a journey step */
+  toggleJourneyStep: (stepId: string) => void;
+  /** R8 — Mark one journey step done (auto-advance from app actions) */
+  completeJourneyStep: (stepId: string) => void;
+  /** R8 — Mark every step in a phase done (auto-advance from app actions) */
+  completeJourneyPhase: (phaseId: PhaseId) => void;
+  /** R8 — Reset the journey back to a fresh, untouched checklist */
+  resetJourneyChecklist: () => void;
 
-  /** R8 — Replace a document's checklist with a freshly generated one (from rule table) */
-  setDocumentChecklist: (documentId: string, checklist: Document['checklist']) => void;
+  /** R7/R6 — Clause coverage: clauses the user has actually opened and dwelt
+   *  on. Keyed `${documentId}:${clauseId}` so a new document never inherits
+   *  another document's reading credit. */
+  viewedClauses: Record<string, true>;
+  /** R7 — Record that a clause was genuinely read (called after a dwell). */
+  markClauseViewed: (documentId: string, clauseId: number) => void;
 
   /** R8 — Update a document's extracted info (rent/duration/state manual override) */
   updateExtractedInfo: (
@@ -55,6 +76,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [currentDocument, setCurrentDocument] = useState<Document | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [chatMessages, setChatMessages] = useState<Record<string, ChatMessage[]>>({});
+  // R8 — single global journey checklist, seeded at 0 progress on app launch.
+  const [journeyChecklist, setJourneyChecklist] = useState<ProcessStep[]>(() =>
+    generateProcessChecklist(),
+  );
+  // R7/R6 — clause-level reading coverage (see markClauseViewed).
+  const [viewedClauses, setViewedClauses] = useState<Record<string, true>>({});
 
   const addDocument = (doc: Document) => {
     setDocuments((prev) => [doc, ...prev]);
@@ -64,35 +91,36 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setDocuments((prev) => prev.filter((d) => d.id !== id));
   };
 
-  const updateChecklistItem = (
-    documentId: string,
-    itemId: string,
-    completed: boolean,
-  ) => {
-    const updateDoc = (d: Document): Document => {
-      if (d.id !== documentId) return d;
-      return {
-        ...d,
-        checklist: (d.checklist ?? []).map((item) =>
-          item.id === itemId ? { ...item, completed } : item,
-        ),
-      };
-    };
-    setDocuments((prev) => prev.map(updateDoc));
-    setCurrentDocument((prev) => (prev ? updateDoc(prev) : prev));
-  };
+  const toggleJourneyStep = useCallback((stepId: string) => {
+    setJourneyChecklist((prev) =>
+      prev.map((s) => (s.id === stepId ? { ...s, completed: !s.completed } : s)),
+    );
+  }, []);
 
-  const setDocumentChecklist = (
-    documentId: string,
-    checklist: Document['checklist'],
-  ) => {
-    const updateDoc = (d: Document): Document => {
-      if (d.id !== documentId) return d;
-      return { ...d, checklist };
-    };
-    setDocuments((prev) => prev.map(updateDoc));
-    setCurrentDocument((prev) => (prev ? updateDoc(prev) : prev));
-  };
+  const completeJourneyStep = useCallback((stepId: string) => {
+    setJourneyChecklist((prev) =>
+      prev.map((s) => (s.id === stepId ? { ...s, completed: true } : s)),
+    );
+  }, []);
+
+  const completeJourneyPhase = useCallback((phaseId: PhaseId) => {
+    setJourneyChecklist((prev) =>
+      prev.map((s) => (s.phaseId === phaseId ? { ...s, completed: true } : s)),
+    );
+  }, []);
+
+  const resetJourneyChecklist = useCallback(() => {
+    setJourneyChecklist(generateProcessChecklist());
+    setViewedClauses({});
+  }, []);
+
+  const markClauseViewed = useCallback(
+    (documentId: string, clauseId: number) => {
+      const key = `${documentId}:${clauseId}`;
+      setViewedClauses((prev) => (prev[key] ? prev : { ...prev, [key]: true }));
+    },
+    [],
+  );
 
   const updateExtractedInfo = (
     documentId: string,
@@ -157,8 +185,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setCurrentDocument,
         isLoading,
         setIsLoading,
-        updateChecklistItem,
-        setDocumentChecklist,
+        journeyChecklist,
+        toggleJourneyStep,
+        completeJourneyStep,
+        completeJourneyPhase,
+        resetJourneyChecklist,
+        viewedClauses,
+        markClauseViewed,
         updateExtractedInfo,
         chatMessages,
         addChatMessage,
