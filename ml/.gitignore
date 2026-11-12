@@ -1,2 +1,3 @@
-ml/a5_clause_classifier/distilbert-base-uncased/
-ml/a5_clause_classifier/a5_outputs/model/
+# Paths are relative to ml/
+a5_clause_classifier/distilbert-base-uncased/
+a5_clause_classifier/a5_outputs/model/
