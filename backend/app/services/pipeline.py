@@ -10,7 +10,7 @@ import logging
 
 from app.config import settings
 from app.schemas import Clause, DocStatus, DocumentResult, OCRInfo, Stage
-from app.services import stubs
+from app.services import clause_classifier, stubs
 from app.services.ocr import OCRUnavailable, UnsupportedFile, extract_text
 from app.services.segmentation import segment_pages
 from app.store import DocumentStore
@@ -48,8 +48,13 @@ def run_pipeline(doc_id: str, data: bytes, store: DocumentStore) -> None:
 
         # ---- A5 / A6 / A7: swap stub -> real model wrappers here (keep signatures) ----
         store.update(doc_id, stage=Stage.classifying)
-        for c in operative:
-            c.clause_type = stubs.classify_clause(c.original_clause)
+        if settings.clause_classifier == "real":
+            labels = clause_classifier.classify_texts([c.original_clause for c in operative])
+            for c, label in zip(operative, labels):
+                c.clause_type = label
+        else:
+            for c in operative:
+                c.clause_type = stubs.classify_clause(c.original_clause)
 
         store.update(doc_id, stage=Stage.assessing_risk)
         for c in operative:

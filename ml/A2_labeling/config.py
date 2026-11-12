@@ -1,45 +1,30 @@
-"""A2 labeling - central settings. Change values here, not inside the scripts."""
-import os
-from pathlib import Path
-from dotenv import load_dotenv
+from typing import Literal, Optional
 
-BASE_DIR = Path(__file__).resolve().parent
-load_dotenv(BASE_DIR.parent / ".env") # ml/.env  ->  GEMINI_API_KEY=...
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
-# ---------- files ----------
-DATA_CSV      = BASE_DIR / "data" / "rental_dataset_residential_mapped_split.csv"
-RUBRIC_JSON   = BASE_DIR / "rubric.json"
-FEWSHOT_JSON  = BASE_DIR / "fewshot_examples.json"
-CACHE_JSONL   = BASE_DIR / "cache" / "labels.jsonl"     # every API result lands here first
-PILOT_IDS     = BASE_DIR / "cache" / "pilot_ids.json"
-EXPORT_DIR    = BASE_DIR / "exports"
 
-# ---------- model ----------
-API_KEY = os.getenv("GEMINI_API_KEY")
-# Check the current free-tier model names + limits in Google AI Studio before running.
-MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
-# Extra risk votes are short; a lighter model with a bigger daily quota can be used for them.
-VOTE_MODEL = os.getenv("GEMINI_VOTE_MODEL", MODEL)
-# Built-in "thinking" costs quota; our own `reasoning` field already gives chain-of-thought.
-# 0 = off (works on Flash models). Set to "" in .env to leave the model default.
-_tb = os.getenv("GEMINI_THINKING_BUDGET", "0")
-THINKING_BUDGET = int(_tb) if _tb.strip() else None
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_prefix="NYAYA_", env_file=".env", extra="ignore")
 
-# ---------- versions (bump PROMPT_VERSION whenever prompt_builder.py changes) ----------
-PROMPT_VERSION = "p3-lite"
+    # --- OCR (A3) ---
+    tesseract_lang: str = "eng"          # e.g. "eng+guj+hin" once those language packs are installed
+    tesseract_cmd: Optional[str] = None  # only needed if tesseract is not on PATH (common on Windows)
+    tesseract_psm: int = 4               # 3=auto, 4=single column, 6=uniform block. A/B test on YOUR photos.
+    ocr_preprocess: bool = True          # OpenCV cleanup. Measure with/without - it does not always help.
+    pdf_render_dpi: int = 300
+    max_pages: int = 40
+    low_ocr_confidence: float = 60.0     # below this, the response carries a "retake the photo" warning
 
-# ---------- sampling ----------
-MAIN_TEMPERATURE = 0.0      # main label: consistent
-VOTE_TEMPERATURE = 0.7      # extra risk votes: allowed to vary
-N_EXTRA_VOTES    = 1        # main + 2 votes = 3 risk opinions per clause
+    # --- API ---
+    max_upload_mb: int = 15
+    enable_dev_endpoints: bool = True    # /v1/dev/ocr and /v1/dev/segment - turn off for the final demo build
 
-# ---------- rate limiting / retries ----------
-REQUESTS_PER_MINUTE = int(os.getenv("GEMINI_RPM", "8"))   # stay under the free-tier RPM
-MAX_RETRIES         = 5      # for 429 / 5xx network-type errors
-MAX_SCHEMA_RETRIES  = 2      # re-prompts when JSON is malformed / invalid
-# Stop cleanly after this many API calls in one run (daily free-tier quota). 0 = no cap.
-MAX_CALLS_PER_RUN   = int(os.getenv("GEMINI_MAX_CALLS_PER_RUN", "0"))
+    # --- ML wiring (A5-A7) ---
+    ml_mode: Literal["stub", "real"] = "stub"
+    # A5 only: use the fine-tuned DistilBERT for clause_type. Keep ml_mode="stub" while A6/A7 are still stubs,
+    # so the UI never presents placeholder risk/simplification text as real.
+    clause_classifier: Literal["stub", "real"] = "stub"
+    clause_model_dir: Optional[str] = None  # default: backend/models/clause_classifier
 
-# ---------- pilot ----------
-PILOT_SIZE = 25
-PILOT_SEED = 42
+
+settings = Settings()
