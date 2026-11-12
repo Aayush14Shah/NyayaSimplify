@@ -157,3 +157,5 @@ docs/site/
 # ignore ppt and ppt generation script 
 .pptx
 generate_ppt.py
+
+backend/models/
