@@ -12,15 +12,18 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
-import { Colors, FontSize, Spacing, BorderRadius } from '@/constants/theme';
+import { JourneyProgressBar } from '@/components/JourneyProgressBar';
+import {
+  Colors,
+  COMPREHENSION_META,
+  FontSize,
+  Spacing,
+  BorderRadius,
+} from '@/constants/theme';
 import { useAppContext } from '@/contexts/AppContext';
 import type { ComprehensionLevel } from '@/types';
 
-const LEVEL_OPTIONS: { value: ComprehensionLevel; label: string; desc: string }[] = [
-  { value: 'teen', label: 'Teen', desc: 'Simple words, short sentences (14–16 yrs)' },
-  { value: 'adult', label: 'Adult', desc: 'Plain language, no legal background' },
-  { value: 'senior', label: 'Senior', desc: 'Extra clear, avoids dense numbers' },
-];
+const LEVEL_ORDER: ComprehensionLevel[] = ['teen', 'adult', 'senior'];
 
 export default function SettingsScreen() {
   const { comprehensionLevel, setComprehensionLevel } = useAppContext();
@@ -31,39 +34,36 @@ export default function SettingsScreen() {
       contentContainerStyle={styles.content}
       showsVerticalScrollIndicator={false}
     >
-      {/* ---- Comprehension Level ---- */}
+      {/* ---- R8 live journey bar ---- */}
+      <JourneyProgressBar style={styles.journeySpacing} />
+
+      {/* ---- Reading level ---- */}
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Comprehension Level</Text>
+        <Text style={styles.sectionTitle}>Reading level</Text>
         <Text style={styles.sectionSubtitle}>
-          Choose how simplified text is displayed across the app
+          Choose how simplified the explanations are across the app
         </Text>
 
-        {LEVEL_OPTIONS.map((option) => (
-          <TouchableOpacity
-            key={option.value}
-            style={[
-              styles.optionRow,
-              comprehensionLevel === option.value && styles.optionRowActive,
-            ]}
-            activeOpacity={0.7}
-            onPress={() => setComprehensionLevel(option.value)}
-          >
-            <View
-              style={[
-                styles.radio,
-                comprehensionLevel === option.value && styles.radioActive,
-              ]}
+        {LEVEL_ORDER.map((value) => {
+          const option = COMPREHENSION_META[value];
+          const active = comprehensionLevel === value;
+          return (
+            <TouchableOpacity
+              key={value}
+              style={[styles.optionRow, active && styles.optionRowActive]}
+              activeOpacity={0.7}
+              onPress={() => setComprehensionLevel(value)}
             >
-              {comprehensionLevel === option.value && (
-                <View style={styles.radioDot} />
-              )}
-            </View>
-            <View style={styles.optionContent}>
-              <Text style={styles.optionLabel}>{option.label}</Text>
-              <Text style={styles.optionDesc}>{option.desc}</Text>
-            </View>
-          </TouchableOpacity>
-        ))}
+              <View style={[styles.radio, active && styles.radioActive]}>
+                {active && <View style={styles.radioDot} />}
+              </View>
+              <View style={styles.optionContent}>
+                <Text style={styles.optionLabel}>{option.label}</Text>
+                <Text style={styles.optionDesc}>{option.description}</Text>
+              </View>
+            </TouchableOpacity>
+          );
+        })}
       </View>
 
       {/* ---- About ---- */}
@@ -114,6 +114,11 @@ const styles = StyleSheet.create({
   content: {
     padding: Spacing.lg,
     paddingBottom: Spacing.xxl,
+  },
+
+  // R8 live journey bar
+  journeySpacing: {
+    marginBottom: Spacing.lg,
   },
 
   // Section

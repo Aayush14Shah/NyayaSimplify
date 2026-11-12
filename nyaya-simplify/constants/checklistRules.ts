@@ -180,9 +180,9 @@ const STEPS: ProcessStep[] = [
   {
     id: 'review_ask_questions',
     phaseId: 'phase_review',
-    title: 'Ask 3–5 questions in the Q&A chat',
+    title: 'Ask questions in the Q&A chat (optional)',
     quickSummary:
-      'If you only ask one question, ask about the security deposit refund process.',
+      'Optional — ask only if something is unclear. If you ask just one question, make it about the security deposit refund.',
     description:
       'Use the Chat / Q&A screen to interrogate the document directly. Sample questions that almost every tenant should ask: (1) "Exactly when and how is my security deposit refunded?" (2) "What repairs am I responsible for vs. the owner?" (3) "Can I renew after 11 months and on what terms?" (4) "What counts as a breach that allows the owner to terminate early?" If the chat says "I did not find that in the document," the clause is missing entirely — that itself is a red flag.',
     proTips: [
