@@ -7,6 +7,9 @@ from app.schemas import DevOCRResponse, DevSegment, DevSegmentRequest, DevSegmen
 from app.services.ocr import OCRUnavailable, UnsupportedFile, extract_text
 from app.services.segmentation import segment_text
 
+from pydantic import BaseModel
+from app.services import clause_classifier
+
 router = APIRouter(prefix="/v1/dev", tags=["dev"])
 
 
@@ -34,3 +37,10 @@ def dev_segment(body: DevSegmentRequest):
         segments=[DevSegment(kind=s.kind, clause_number=s.clause_number, text=s.text) for s in r.segments],
         warnings=r.warnings,
     )
+
+class ClassifyIn(BaseModel):
+    text: str
+
+@router.post("/classify")
+def dev_classify(body: ClassifyIn):
+    return clause_classifier.classify_with_scores([body.text])[0]

@@ -46,8 +46,26 @@ _PAGE_NOISE = re.compile(
     r"^\s*(?:[-–—]\s*\d{1,3}\s*[-–—]|page\s+\d{1,3}(?:\s*(?:of|/)\s*\d{1,3})?|\d{1,3}\s*(?:of|/)\s*\d{1,3})\s*$",
     re.I,
 )
-_CLOSING = re.compile(r"^\s*(?:in\s+witness\s+whereof|witnesses?\s*[:.]?\s*$)", re.I)
-_THAT_START = re.compile(r"^\s*That\s+\S", re.I)
+_CLOSING = re.compile(
+    r"^\s*.{0,10}?(?:in\s+witness\s+[\W_]*where\s*of|witnesses?\s*[:.]?\s*$|fixtures\s+at\b|attested\s+by\s+me)",
+    re.I,
+)
+# Robust "That ..." / operative clause start pattern:
+# Indian rental agreements frequently begin clauses with "That the Licensee shall...", "That the said premises...",
+# or "The Licensee shall...", but OCR from phone scans or screenshot-based PDFs corrupts margins and characters:
+# e.g. "‘. That", "5, That", "| “he, Thal the", "Toy That", "a The Licensee stall", "46. Licensor shall".
+# This pattern accommodates up to 12 chars of leading OCR noise/numbers and handles common OCR substitutions.
+_THAT_START = re.compile(
+    r"^\s*.{0,12}?"
+    r"(?:"
+    r"(?:\bThat\b|\bThal\b)\s+(?:the|said|Orginal|Original|Licensee|Licensor|by|leave)\b|"
+    r"\b(?:The\s+)?License[ec]\s+s[ht]all\b|"
+    r"\b(?:The\s+)?Licens[ao]r\s+s[ht]all\b|"
+    r"\b(?:If|It)\s+(?:however|threugh|through|being\s+the\s+express)\b|"
+    r"\d{1,2}[:.]\s*(?:Tha\.|That|The|Licensee|Licensor)\b"
+    r")",
+    re.I,
+)
 
 
 @dataclass
@@ -127,10 +145,19 @@ def _candidates(lines: List[str], style: str) -> List[Tuple[int, int, int]]:
 
 
 def _longest_valid_chain(cands: List[Tuple[int, int, int]]) -> Tuple[List[Tuple[int, int, int]], int]:
-    """Keep only candidates that continue a running 1,2,3.. sequence (tolerating up to 2 OCR-missed numbers)."""
+    """Keep only candidates that continue a running 1,2,3.. sequence (tolerating up to 2 OCR-missed numbers).
+
+    Tries three starting points:
+      * 1 and 2  — normal case (whole document scanned, OCR may have lost marker 1)
+      * first candidate's own number — handles multi-page agreements where only page 2+ is in the photo (e.g. visible clauses are 5,6,7,8 because page 1 is missing).
+    """
     best: List[Tuple[int, int, int]] = []
     best_gaps = 0
-    for first in (1, 2):  # allow OCR to have lost the very first marker
+    # Build the set of starting points to try; deduplicate while preserving order.
+    start_points = [1, 2]
+    if cands and cands[0][1] not in start_points:
+        start_points.append(cands[0][1])
+    for first in start_points:
         chain, expected, gaps = [], first, 0
         for cand in cands:
             n = cand[1]
@@ -202,7 +229,7 @@ def _split_at(lines: List[str], starts: List[int]) -> List[Segment]:
 
 
 def _segment_that(lines: List[str]) -> Optional[List[Segment]]:
-    starts = [i for i, ln in enumerate(lines) if _THAT_START.match(ln)]
+    starts = [i for i, ln in enumerate(lines) if _THAT_START.search(ln)]
     return _split_at(lines, starts) if len(starts) >= MIN_NUMBERED_CLAUSES else None
 
 
@@ -238,7 +265,7 @@ def segment_pages(pages: List[str]) -> SegmentationResult:
     # closing / signature block is cut off first so it never gets glued to the last real clause
     closing_seg: Optional[Segment] = None
     for i, ln in enumerate(lines):
-        if i >= len(lines) * 0.5 and _CLOSING.match(ln):
+        if i >= len(lines) * 0.4 and _CLOSING.search(ln):
             tail = _join(lines[i:])
             if len(tail) >= MIN_SEGMENT_CHARS:
                 closing_seg = Segment("closing", None, tail)

@@ -30,7 +30,78 @@ import {
   Spacing,
 } from '@/constants/theme';
 import { useAppContext } from '@/contexts/AppContext';
-import type { RiskLevel } from '@/types';
+import type { OcrInfo, RiskLevel } from '@/types';
+
+// ---------------------------------------------------------------------------
+// OCR / Scan quality badge
+// ---------------------------------------------------------------------------
+interface ScanQualityBadgeProps {
+  ocrInfo: OcrInfo;
+}
+
+function ScanQualityBadge({ ocrInfo }: ScanQualityBadgeProps) {
+  const { method, confidence } = ocrInfo;
+
+  let icon: string;
+  let label: string;
+  let sublabel: string | null = null;
+  let color: string;
+  let bgColor: string;
+
+  if (method === 'pdf_text') {
+    icon = '📄';
+    label = 'Digital PDF — 100% text accuracy';
+    color = Colors.safe;
+    bgColor = '#ECFDF5'; // green-50
+  } else if (method === 'mixed') {
+    icon = '📄';
+    label = 'Mixed — digital + scanned pages';
+    color = Colors.textSecondary;
+    bgColor = Colors.surface;
+  } else {
+    // 'ocr' — scanned / photo
+    const conf = confidence ?? 0;
+    icon = '📷';
+    if (conf >= 80) {
+      label = `Scanned · ${conf.toFixed(0)}% quality`;
+      color = Colors.safe;
+      bgColor = '#ECFDF5';
+    } else {
+      label = `Scanned · ${conf.toFixed(0)}% quality`;
+      sublabel = 'Some text may be misread — use a clearer scan for best results';
+      color = Colors.caution ?? '#D97706';
+      bgColor = '#FFFBEB'; // amber-50
+    }
+  }
+
+  return (
+    <View style={[sqStyles.wrap, { backgroundColor: bgColor, borderColor: color + '33' }]}>
+      <Text style={sqStyles.icon}>{icon}</Text>
+      <View style={sqStyles.textWrap}>
+        <Text style={[sqStyles.label, { color }]}>{label}</Text>
+        {sublabel && <Text style={sqStyles.sublabel}>{sublabel}</Text>}
+      </View>
+    </View>
+  );
+}
+
+const sqStyles = StyleSheet.create({
+  wrap: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: Spacing.sm,
+    marginHorizontal: Spacing.md,
+    marginBottom: Spacing.sm,
+    paddingVertical: Spacing.sm,
+    paddingHorizontal: Spacing.md,
+    borderRadius: BorderRadius.md,
+    borderWidth: 1,
+  },
+  icon: { fontSize: 16, marginTop: 1 },
+  textWrap: { flex: 1 },
+  label: { fontSize: FontSize.sm, fontWeight: '600', lineHeight: 18 },
+  sublabel: { fontSize: FontSize.xs, color: Colors.textSecondary, marginTop: 2, lineHeight: 16 },
+});
 
 const RISK_ORDER: RiskLevel[] = ['risky', 'caution', 'safe'];
 
@@ -263,6 +334,9 @@ export default function ResultsScreen() {
 
       {/* ---- Current reading level (read-only; change it in Settings) ---- */}
       <ReadingLevelBadge style={styles.levelWrap} />
+
+      {/* ---- Scan quality badge (shown when backend provides OCR metadata) ---- */}
+      {doc.ocrInfo && <ScanQualityBadge ocrInfo={doc.ocrInfo} />}
 
       <ScrollView
         style={styles.scroll}

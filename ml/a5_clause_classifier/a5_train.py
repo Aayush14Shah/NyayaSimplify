@@ -101,7 +101,12 @@ def main():
     ap.add_argument("--model", default="distilbert-base-uncased")
     ap.add_argument("--out", default="a5_outputs")
     ap.add_argument("--smoke", action="store_true")
+    ap.add_argument("--seed", type=int, default=42)
+    ap.add_argument("--no-save", action="store_true", help="final mode: skip saving the model folder")
     args = ap.parse_args()
+    global SEED
+    SEED = args.seed
+    seed_sfx = "" if args.seed == 42 else f"_seed{args.seed}"
     epochs = 1 if args.smoke else EPOCHS
     os.makedirs(args.out, exist_ok=True)
     device = "cuda" if torch.cuda.is_available() else "cpu"
@@ -113,12 +118,14 @@ def main():
     t0 = time.time()
 
     if args.mode == "cv":
-        res = []
+        res, oof = [], []
         for k in sorted(tr.cv_fold.unique()):
             a, b = tr[tr.cv_fold != k], tr[tr.cv_fold == k]
             print(f"fold {k}: train {len(a)} / val {len(b)}")
             m = train_one(make_model, tok, a, classes, device, epochs)
             pred = [classes[i] for i in predict_logits(m, tok, b[TEXT].tolist(), device).argmax(1)]
+            oof.append(b.assign(pred=pred, fold=k)[["clause_id", "fold", TEXT, LABEL, "pred", "label_source"]])
+            pd.concat(oof).to_csv(f"{args.out}/cv_oof_predictions{seed_sfx}{'_smoke' if args.smoke else ''}.csv", index=False)
             r = metrics(b[LABEL], pred, classes); r["fold"] = k; res.append(r)
             print("   ", {x: round(v, 3) if not isinstance(v, str) else v for x, v in r.items()}, flush=True)
         out = dict(per_fold=res,
@@ -126,7 +133,7 @@ def main():
                    mean_macro_f1=float(np.mean([r["macro_f1"] for r in res])),
                    std_macro_f1=float(np.std([r["macro_f1"] for r in res])),
                    hyperparams=dict(seed=SEED, lr=LR, epochs=epochs, batch=BATCH, max_len=MAX_LEN))
-        json.dump(out, open(f"{args.out}/cv_results{'_smoke' if args.smoke else ''}.json", "w"), indent=2)
+        json.dump(out, open(f"{args.out}/cv_results{seed_sfx}{'_smoke' if args.smoke else ''}.json", "w"), indent=2)
         print(f"CV mean acc {out['mean_acc']:.3f} / macro-F1 {out['mean_macro_f1']:.3f} (std {out['std_macro_f1']:.3f})")
     else:
         m = train_one(make_model, tok, tr, classes, device, epochs)
@@ -136,11 +143,11 @@ def main():
         cm = confusion_matrix(te[LABEL], pred, labels=classes)
         out = dict(test=metrics(te[LABEL], pred, classes), per_class=rep, classes=classes,
                    confusion_matrix=cm.tolist())
-        sfx = "_smoke" if args.smoke else ""
+        sfx = seed_sfx + ("_smoke" if args.smoke else "")
         json.dump(out, open(f"{args.out}/test_results{sfx}.json", "w"), indent=2)
         te.assign(pred=pred)[["clause_id", TEXT, LABEL, "pred", "label_source"]].to_csv(
             f"{args.out}/test_predictions{sfx}.csv", index=False)
-        if not args.smoke:
+        if not args.smoke and not args.no_save:
             m.save_pretrained(f"{args.out}/model"); tok.save_pretrained(f"{args.out}/model")
         print("TEST", {k: round(v, 3) for k, v in out["test"].items()})
     print(f"done in {time.time() - t0:.0f}s")

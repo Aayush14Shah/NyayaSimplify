@@ -21,6 +21,8 @@ class Settings(BaseSettings):
 
     # --- ML wiring (A5-A7) ---
     ml_mode: Literal["stub", "real"] = "stub"
+    clause_classifier: Literal["stub", "real"] = "stub"
+    clause_model_dir: Optional[str] = None
 
 
 settings = Settings()

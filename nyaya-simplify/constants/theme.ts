@@ -152,19 +152,22 @@ export const COMPREHENSION_META: Record<
   },
 };
 
-/** Human-readable labels for machine clause types. */
+/** Human-readable labels for machine clause types. Must match ClauseType in types/index.ts. */
 export const CLAUSE_TYPE_LABELS: Record<ClauseType, string> = {
   rent_payment: 'Rent Payment',
   security_deposit: 'Security Deposit',
   termination: 'Termination',
   maintenance: 'Maintenance',
-  penalty: 'Penalty',
+  penalty_and_damages: 'Penalty & Damages',
   utilities: 'Utilities',
-  subletting: 'Subletting',
+  subletting_and_assignment: 'Subletting',
   notice_period: 'Notice Period',
   inspection: 'Inspection',
-  alterations: 'Alterations',
-  taxes: 'Taxes',
+  alterations_and_fixtures: 'Alterations & Fixtures',
+  taxes_and_charges: 'Taxes & Charges',
   dispute_resolution: 'Dispute Resolution',
+  lease_term: 'Lease Term',
+  permitted_use_and_occupancy: 'Permitted Use',
+  renewal_option: 'Renewal Option',
   other: 'Other',
 };
