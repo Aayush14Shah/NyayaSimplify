@@ -26,6 +26,7 @@ import {
   Spacing,
 } from '@/constants/theme';
 import { useAppContext } from '@/contexts/AppContext';
+import { useTranslation } from '@/i18n';
 
 interface JourneyProgressBarProps {
   variant?: 'compact' | 'hero';
@@ -38,6 +39,7 @@ export function JourneyProgressBar({
 }: JourneyProgressBarProps) {
   const router = useRouter();
   const { journeyChecklist } = useAppContext();
+  const { t } = useTranslation();
 
   const total = journeyChecklist.length;
   const done = journeyChecklist.filter((s) => s.completed).length;
@@ -46,8 +48,8 @@ export function JourneyProgressBar({
   const allDone = total > 0 && done === total;
 
   const nextLabel = allDone
-    ? "All steps complete — you're move-in ready."
-    : nextStep?.title ?? 'Nothing left to do.';
+    ? t('journey.allDone')
+    : nextStep?.title ?? t('journey.startPrompt');
 
   const openChecklist = () => router.push('/checklist' as any);
 
@@ -58,7 +60,7 @@ export function JourneyProgressBar({
         style={[styles.heroCard, style]}
         onPress={openChecklist}
         accessibilityRole="button"
-        accessibilityLabel={`Sign-Safe journey. ${done} of ${total} steps done. ${nextLabel}`}
+        accessibilityLabel={`${t('journey.label')}. ${t('journey.stepsDone', { done, total })}. ${nextLabel}`}
       >
         <View style={styles.heroHeaderRow}>
           <View style={styles.heroIcon}>
@@ -69,13 +71,13 @@ export function JourneyProgressBar({
             />
           </View>
           <View style={styles.heroTextWrap}>
-            <Text style={styles.heroTitle}>Your Sign-Safe Journey</Text>
+            <Text style={styles.heroTitle}>{t('journey.title')}</Text>
             <Text style={styles.heroSubtitle}>
               {allDone
                 ? nextLabel
                 : done === 0
-                  ? 'Start by scanning your rental agreement.'
-                  : `${done} of ${total} steps done`}
+                  ? t('journey.startPrompt')
+                  : t('journey.stepsDone', { done, total })}
             </Text>
           </View>
           <View style={styles.heroCountWrap}>
@@ -106,7 +108,7 @@ export function JourneyProgressBar({
               color={Colors.primary}
             />
             <Text style={styles.heroNextText} numberOfLines={1}>
-              Next: {nextStep.title}
+              {t('journey.next', { title: nextStep.title })}
             </Text>
             <Ionicons
               name="chevron-forward"
@@ -125,11 +127,11 @@ export function JourneyProgressBar({
       style={[styles.compact, style]}
       onPress={openChecklist}
       accessibilityRole="button"
-      accessibilityLabel={`Sign-Safe journey. ${done} of ${total} steps done. ${nextLabel}`}
+      accessibilityLabel={`${t('journey.label')}. ${t('journey.stepsDone', { done, total })}. ${nextLabel}`}
     >
       <View style={styles.compactTop}>
         <Ionicons name="shield-checkmark" size={14} color={Colors.primary} />
-        <Text style={styles.compactLabel}>Sign-Safe journey</Text>
+        <Text style={styles.compactLabel}>{t('journey.label')}</Text>
         <Text style={styles.compactCount}>
           {done}
           <Text style={styles.compactCountTotal}>/{total}</Text>
@@ -156,7 +158,7 @@ export function JourneyProgressBar({
           color={allDone ? Colors.safe : Colors.primary}
         />
         <Text style={styles.compactNextText} numberOfLines={1}>
-          {allDone ? nextLabel : `Next: ${nextLabel}`}
+          {allDone ? nextLabel : t('journey.next', { title: nextLabel })}
         </Text>
       </View>
     </PressableScale>

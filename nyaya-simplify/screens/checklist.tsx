@@ -30,12 +30,36 @@ import {
   groupByPhase,
   PHASES,
   type PhaseGroup,
+  type PhaseId,
   type ProcessStep,
 } from '@/constants/checklistRules';
 import { useAppContext } from '@/contexts/AppContext';
 
 type ExpandedState = Record<string, boolean>;
 type PhasesCollapsed = Record<string, boolean>;
+
+/** Phases that have a dedicated helper screen behind them. */
+const PHASE_ACTION: Partial<
+  Record<
+    PhaseId,
+    {
+      route: string;
+      label: string;
+      icon: 'calculator-outline' | 'business-outline';
+    }
+  >
+> = {
+  phase_docs: {
+    route: '/documents',
+    label: 'Open tracker & stamp-duty estimator',
+    icon: 'calculator-outline',
+  },
+  phase_authority: {
+    route: '/register',
+    label: 'Open registration & verification guide',
+    icon: 'business-outline',
+  },
+};
 
 export default function ChecklistScreen() {
   const router = useRouter();
@@ -86,6 +110,24 @@ export default function ChecklistScreen() {
       pathname: '/finder' as any,
       params: { mode },
     });
+  };
+
+  /** CTA card under Phases 3 & 4 that opens their dedicated helper screen. */
+  const renderPhaseAction = (phaseId: PhaseId) => {
+    const action = PHASE_ACTION[phaseId];
+    if (!action) return null;
+    return (
+      <PressableScale
+        style={styles.phaseCta}
+        onPress={() => router.push(action.route as any)}
+        accessibilityRole="button"
+        accessibilityLabel={action.label}
+      >
+        <Ionicons name={action.icon} size={16} color="#FFFFFF" />
+        <Text style={styles.phaseCtaText}>{action.label}</Text>
+        <Ionicons name="chevron-forward" size={16} color="#FFFFFF" />
+      </PressableScale>
+    );
   };
 
   return (
@@ -244,6 +286,9 @@ export default function ChecklistScreen() {
                   />
                 </View>
               </PressableScale>
+
+              {/* Phases 3 and 4 get a direct entry into their helper screen. */}
+              {!collapsed && renderPhaseAction(group.phase.id)}
 
               {!collapsed && (
                 <View style={styles.stepsList}>
@@ -632,6 +677,24 @@ const styles = StyleSheet.create({
   stepsList: {
     marginTop: Spacing.sm,
     gap: Spacing.sm,
+  },
+
+  // Phase-3 direct entry into the Prepare Documents screen
+  phaseCta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    marginTop: Spacing.sm,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm + 2,
+    borderRadius: BorderRadius.md,
+    backgroundColor: Colors.primary,
+  },
+  phaseCtaText: {
+    flex: 1,
+    fontSize: FontSize.sm,
+    fontWeight: '700',
+    color: '#FFFFFF',
   },
 
   // Step card

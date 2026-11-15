@@ -15,9 +15,11 @@ import { Ionicons } from '@expo/vector-icons';
 
 import { JourneyProgressBar } from '@/components/JourneyProgressBar';
 import { Colors, FontSize, Spacing, BorderRadius } from '@/constants/theme';
+import { useTranslation } from '@/i18n';
 
 export default function HomeScreen() {
   const router = useRouter();
+  const { t } = useTranslation();
 
   return (
     <ScrollView
@@ -28,9 +30,7 @@ export default function HomeScreen() {
       {/* ---- Header ---- */}
       <View style={styles.header}>
         <Text style={styles.appName}>NyayaSimplify</Text>
-        <Text style={styles.tagline}>
-          Understand your rental agreement before you sign
-        </Text>
+        <Text style={styles.tagline}>{t('home.tagline')}</Text>
       </View>
 
       {/* ---- R8 journey checklist progress (top of screen) ---- */}
@@ -44,14 +44,13 @@ export default function HomeScreen() {
           color={Colors.primary}
         />
         <Text style={styles.disclaimerBannerText}>
-          This app helps you understand your rental agreement. It does not
-          provide legal advice.
+          {t('home.disclaimerBanner')}
         </Text>
       </View>
 
       {/* ---- Action Cards ---- */}
       <View style={styles.cardsSection}>
-        <Text style={styles.sectionTitle}>Get Started</Text>
+        <Text style={styles.sectionTitle}>{t('home.getStarted')}</Text>
 
         <TouchableOpacity
           style={[styles.card, styles.scanCard]}
@@ -62,10 +61,8 @@ export default function HomeScreen() {
             <Ionicons name="camera" size={28} color={Colors.primary} />
           </View>
           <View style={styles.cardContent}>
-            <Text style={styles.cardTitle}>Scan Agreement</Text>
-            <Text style={styles.cardDescription}>
-              Point your camera at a rental agreement to read and simplify it
-            </Text>
+            <Text style={styles.cardTitle}>{t('home.scanTitle')}</Text>
+            <Text style={styles.cardDescription}>{t('home.scanDesc')}</Text>
           </View>
           <Ionicons
             name="chevron-forward"
@@ -87,10 +84,27 @@ export default function HomeScreen() {
             />
           </View>
           <View style={styles.cardContent}>
-            <Text style={styles.cardTitle}>Upload PDF</Text>
-            <Text style={styles.cardDescription}>
-              Choose a rental agreement PDF file from your device
-            </Text>
+            <Text style={styles.cardTitle}>{t('home.uploadTitle')}</Text>
+            <Text style={styles.cardDescription}>{t('home.uploadDesc')}</Text>
+          </View>
+          <Ionicons
+            name="chevron-forward"
+            size={20}
+            color={Colors.textLight}
+          />
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={[styles.card, styles.datesCard]}
+          activeOpacity={0.7}
+          onPress={() => router.push('/timeline' as any)}
+        >
+          <View style={[styles.iconCircle, { backgroundColor: '#EDE7F6' }]}>
+            <Ionicons name="calendar" size={28} color="#4527A0" />
+          </View>
+          <View style={styles.cardContent}>
+            <Text style={styles.cardTitle}>{t('home.datesTitle')}</Text>
+            <Text style={styles.cardDescription}>{t('home.datesDesc')}</Text>
           </View>
           <Ionicons
             name="chevron-forward"
@@ -108,10 +122,8 @@ export default function HomeScreen() {
             <Ionicons name="time" size={28} color="#2E7D32" />
           </View>
           <View style={styles.cardContent}>
-            <Text style={styles.cardTitle}>View History</Text>
-            <Text style={styles.cardDescription}>
-              Access your previously scanned agreements
-            </Text>
+            <Text style={styles.cardTitle}>{t('home.historyTitle')}</Text>
+            <Text style={styles.cardDescription}>{t('home.historyDesc')}</Text>
           </View>
           <Ionicons
             name="chevron-forward"
@@ -124,9 +136,7 @@ export default function HomeScreen() {
       {/* ---- Bottom Disclaimer ---- */}
       <View style={styles.bottomDisclaimer}>
         <Text style={styles.bottomDisclaimerText}>
-          NyayaSimplify is an educational project built to help tenants
-          understand rental agreements. All analysis is AI-assisted and should
-          not replace professional legal consultation.
+          {t('home.bottomDisclaimer')}
         </Text>
       </View>
     </ScrollView>
@@ -238,6 +248,10 @@ const styles = StyleSheet.create({
   uploadCard: {
     borderLeftWidth: 3,
     borderLeftColor: '#E65100',
+  },
+  datesCard: {
+    borderLeftWidth: 3,
+    borderLeftColor: '#4527A0',
   },
   historyCard: {
     borderLeftWidth: 3,
