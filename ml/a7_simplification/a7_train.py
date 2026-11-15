@@ -125,13 +125,25 @@ def train_one(make_model_tok, ex_df, device, epochs, val_df=None):
     return (model, tok, val_curve) if val_df is not None else (model, tok)
 
 
-def digit_preservation_rate(original, generated):
-    """Fraction of distinct digit-sequences in `original` that also appear in `generated`.
-    1.0 if original has no digits. Catches a simplification silently dropping/altering a figure."""
-    orig_nums = set(re.findall(r"\d+", original))
+def _strip_thousands_separators(text):
+    """"24,000" -> "24000" so a reformatted number isn't mistaken for a dropped one."""
+    return re.sub(r"(?<=\d),(?=\d{3}\b)", "", text)
+
+
+def digit_preservation_rate(original, generated, min_digits=3):
+    """Fraction of distinct digit-sequences of at least `min_digits` digits in `original` that also
+    appear in `generated`. 1.0 if original has no such digit-sequence. Catches a simplification
+    silently dropping/altering a figure.
+    Thousands separators are normalized away first (e.g. INR 24000/- vs ...Rs 24,000...) so a
+    figure that's merely reformatted isn't counted as dropped.
+    min_digits=3 excludes small day/month counts (e.g. "2 months" -> "two months"), which both the
+    human-written gold labels and the model routinely spell out as words by design (A2's style
+    guide) -- including them drags the gold reference's own score down to ~0.51 and swamps the
+    signal for the figures that actually matter: rent/deposit amounts, years, multi-day durations."""
+    orig_nums = {n for n in re.findall(r"\d+", _strip_thousands_separators(original)) if len(n) >= min_digits}
     if not orig_nums:
         return 1.0
-    gen_nums = set(re.findall(r"\d+", generated))
+    gen_nums = set(re.findall(r"\d+", _strip_thousands_separators(generated)))
     return len(orig_nums & gen_nums) / len(orig_nums)
 
 
@@ -174,15 +186,17 @@ def main():
 
     if args.mode == "cv":
         sfx = f"{seed_sfx}{'_smoke' if args.smoke else ''}"
-        res, epoch_curves = [], []
+        res, epoch_curves, oof = [], [], []
+        orig_lookup = tr_rows.set_index("clause_id")[TEXT].to_dict()
         for k in sorted(tr.cv_fold.unique()):
             a, b = tr[tr.cv_fold != k], tr[tr.cv_fold == k]
             print(f"fold {k}: train {len(a)} / val {len(b)}")
             m, tok, val_curve = train_one(make_model_tok, a, device, epochs, val_df=b)
             epoch_curves.append(val_curve)
             pred = generate(m, tok, b["input"].tolist(), device)
-            orig_lookup = tr_rows.set_index("clause_id")[TEXT].to_dict()
             originals = [orig_lookup[c] for c in b["clause_id"]]
+            oof.append(b.assign(pred=pred, fold=k)[["clause_id", "fold", "level", "input", "target", "pred"]])
+            pd.concat(oof).to_csv(f"{args.out}/cv_oof_predictions{sfx}.csv", index=False)
             per_level = {}
             for lvl in LEVELS:
                 mask = b["level"] == lvl

@@ -12,7 +12,7 @@ import unicodedata
 
 from app.config import settings
 from app.schemas import Clause, DocStatus, DocumentResult, OCRInfo, Stage
-from app.services import clause_classifier, risk_classifier, stubs
+from app.services import clause_classifier, risk_classifier, simplifier, stubs
 from app.services.ocr import OCRUnavailable, UnsupportedFile, extract_text
 from app.services.segmentation import segment_pages
 from app.store import DocumentStore
@@ -128,11 +128,19 @@ def run_pipeline(doc_id: str, data: bytes, store: DocumentStore) -> None:
                 c.risk_level, c.risk_reason, c.consequence = stubs.assess_risk(c.original_clause, c.clause_type)
 
         store.update(doc_id, stage=Stage.simplifying)
-        for c in operative:
-            c.level_teen, c.level_adult, c.level_senior = stubs.simplify(c.original_clause)
+        if settings.simplifier == "real":
+            # Reuse the same OCR cleanup applied before A5/A6 (see _normalize_for_classifier above).
+            normalised_simplify = [_normalize_for_classifier(c.original_clause) for c in operative]
+            simplified = simplifier.simplify_texts(normalised_simplify)
+            for c, s in zip(operative, simplified):
+                c.level_teen, c.level_adult, c.level_senior = s["teen"], s["adult"], s["senior"]
+        else:
+            for c in operative:
+                c.level_teen, c.level_adult, c.level_senior = stubs.simplify(c.original_clause)
 
         log.info("A5 mode=%s labels=%s", settings.clause_classifier, [c.clause_type for c in operative])
         log.info("A6 mode=%s risk_levels=%s", settings.risk_classifier, [c.risk_level for c in operative])
+        log.info("A7 mode=%s", settings.simplifier)
         # ---- A9: build the retrieval index here (embeddings + FAISS) ----
         store.update(doc_id, stage=Stage.indexing)
 

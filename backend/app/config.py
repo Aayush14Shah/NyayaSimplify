@@ -25,6 +25,9 @@ class Settings(BaseSettings):
     clause_model_dir: Optional[str] = None
     risk_classifier: Literal["stub", "real"] = "stub"
     risk_model_dir: Optional[str] = None
+    simplifier: Literal["stub", "real"] = "stub"
+    simplifier_model_dir: Optional[str] = None
+    simplifier_base_model: str = "google/flan-t5-base"  # frozen base the LoRA adapter sits on
 
 
 settings = Settings()
