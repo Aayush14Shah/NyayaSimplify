@@ -37,10 +37,18 @@ _STYLES: Dict[str, re.Pattern] = {
     "bracket": re.compile(r"^\s*\[\s?(\d{1,2})\s?\]1?\s*"),               # "[7]" or OCR-mangled "[7]1"
     "brace": re.compile(r"^\s*\{\s?(\d{1,2})\s?\}\s*"),                   # "{7}" (OCR misread of "[7]")
     "bracket_half": re.compile(r"^\s*(\d{1,2})\s?\]\s*"),                   # "7]" (lost opening bracket)
+    # Tesseract very commonly misreads a standalone "1" as a capital "I" or lowercase "l" (seen on
+    # real noisy/rotated phone photos: "1." -> "I."). This can only ever mean clause number 1 - the
+    # captured group is unused, see _FIXED_NUMBER below - so it can't be confused with any other number.
+    "one_ocr": re.compile(r"^\s*([Il])\s?[.)](?!\d)\s*"),
 }
+# Styles whose marker can't be parsed as its own captured digit - the clause number is fixed regardless
+# of what matched (e.g. "I."/"l." only ever means clause 1).
+_FIXED_NUMBER: Dict[str, int] = {"one_ocr": 1}
 # Tie-break order when multiple styles match the SAME line (dot/keyword/paren are the cleanest signals;
-# the bracket variants are OCR-recovery patterns, tried only if nothing cleaner matched that line).
-_STYLE_PRIORITY = ["dot", "keyword", "paren", "bracket", "brace", "bracket_half"]
+# the bracket variants are OCR-recovery patterns, tried only if nothing cleaner matched that line;
+# one_ocr is tried last since a single misread letter is the weakest signal).
+_STYLE_PRIORITY = ["dot", "keyword", "paren", "bracket", "brace", "bracket_half", "one_ocr"]
 
 _PAGE_NOISE = re.compile(
     r"^\s*(?:[-–—]\s*\d{1,3}\s*[-–—]|page\s+\d{1,3}(?:\s*(?:of|/)\s*\d{1,3})?|\d{1,3}\s*(?:of|/)\s*\d{1,3})\s*$",
@@ -136,11 +144,12 @@ def _join(lines: List[str]) -> str:
 def _candidates(lines: List[str], style: str) -> List[Tuple[int, int, int]]:
     """(line_index, number, marker_end_col) for every line that *looks* like a clause start."""
     pat = _STYLES[style]
+    fixed = _FIXED_NUMBER.get(style)
     res = []
     for i, ln in enumerate(lines):
         m = pat.match(ln)
         if m:
-            res.append((i, int(m.group(1)), m.end()))
+            res.append((i, fixed if fixed is not None else int(m.group(1)), m.end()))
     return res
 
 
@@ -180,7 +189,8 @@ def _merged_candidates(lines: List[str]) -> List[Tuple[int, int, int]]:
         for style in _STYLE_PRIORITY:
             m = _STYLES[style].match(ln)
             if m:
-                out.append((i, int(m.group(1)), m.end()))
+                fixed = _FIXED_NUMBER.get(style)
+                out.append((i, fixed if fixed is not None else int(m.group(1)), m.end()))
                 break
     return out
 

@@ -12,7 +12,7 @@ import unicodedata
 
 from app.config import settings
 from app.schemas import Clause, DocStatus, DocumentResult, OCRInfo, Stage
-from app.services import clause_classifier, stubs
+from app.services import clause_classifier, risk_classifier, stubs
 from app.services.ocr import OCRUnavailable, UnsupportedFile, extract_text
 from app.services.segmentation import segment_pages
 from app.store import DocumentStore
@@ -116,14 +116,23 @@ def run_pipeline(doc_id: str, data: bytes, store: DocumentStore) -> None:
                 c.clause_type = stubs.classify_clause(c.original_clause)
 
         store.update(doc_id, stage=Stage.assessing_risk)
-        for c in operative:
-            c.risk_level, c.risk_reason, c.consequence = stubs.assess_risk(c.original_clause, c.clause_type)
+        if settings.risk_classifier == "real":
+            # Reuse the same OCR cleanup applied before A5 (see _normalize_for_classifier above).
+            normalised_risk = [_normalize_for_classifier(c.original_clause) for c in operative]
+            risk_levels = risk_classifier.classify_texts(normalised_risk)
+            for c, risk_level in zip(operative, risk_levels):
+                _, reason, consequence = stubs.assess_risk(c.original_clause, c.clause_type)
+                c.risk_level, c.risk_reason, c.consequence = risk_level, reason, consequence
+        else:
+            for c in operative:
+                c.risk_level, c.risk_reason, c.consequence = stubs.assess_risk(c.original_clause, c.clause_type)
 
         store.update(doc_id, stage=Stage.simplifying)
         for c in operative:
             c.level_teen, c.level_adult, c.level_senior = stubs.simplify(c.original_clause)
 
         log.info("A5 mode=%s labels=%s", settings.clause_classifier, [c.clause_type for c in operative])
+        log.info("A6 mode=%s risk_levels=%s", settings.risk_classifier, [c.risk_level for c in operative])
         # ---- A9: build the retrieval index here (embeddings + FAISS) ----
         store.update(doc_id, stage=Stage.indexing)
 

@@ -23,6 +23,8 @@ class Settings(BaseSettings):
     ml_mode: Literal["stub", "real"] = "stub"
     clause_classifier: Literal["stub", "real"] = "stub"
     clause_model_dir: Optional[str] = None
+    risk_classifier: Literal["stub", "real"] = "stub"
+    risk_model_dir: Optional[str] = None
 
 
 settings = Settings()

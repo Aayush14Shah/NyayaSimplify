@@ -1,5 +1,6 @@
 import time
 
+from app.config import settings
 from app.schemas import DocumentState
 
 
@@ -29,7 +30,10 @@ def test_key_terms_recognises_licensee_fee_as_rent():
     assert kt.rent_amount == 11700
 
 
-def test_full_flow_digital_pdf(client, digital_pdf):
+def test_full_flow_digital_pdf(client, digital_pdf, monkeypatch):
+    # ml_mode only drives the UI "dev banner" flag - pin it here so the test doesn't depend
+    # on whatever NYAYA_ML_MODE happens to be set to in the developer's local .env.
+    monkeypatch.setattr(settings, "ml_mode", "stub")
     r = client.post("/v1/documents", files={"file": ("agreement.pdf", digital_pdf, "application/pdf")})
     assert r.status_code == 202
     state = _wait_done(client, r.json()["document_id"])

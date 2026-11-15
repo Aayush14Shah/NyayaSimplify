@@ -8,7 +8,7 @@ from app.services.ocr import OCRUnavailable, UnsupportedFile, extract_text
 from app.services.segmentation import segment_text
 
 from pydantic import BaseModel
-from app.services import clause_classifier
+from app.services import clause_classifier, risk_classifier
 
 router = APIRouter(prefix="/v1/dev", tags=["dev"])
 
@@ -44,3 +44,7 @@ class ClassifyIn(BaseModel):
 @router.post("/classify")
 def dev_classify(body: ClassifyIn):
     return clause_classifier.classify_with_scores([body.text])[0]
+
+@router.post("/assess-risk")
+def dev_assess_risk(body: ClassifyIn):
+    return risk_classifier.classify_with_scores([body.text])[0]

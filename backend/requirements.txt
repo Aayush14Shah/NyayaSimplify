@@ -1,6 +1,9 @@
 --extra-index-url https://download.pytorch.org/whl/cpu
 torch
 transformers
+scikit-learn>=1.5             # A6's baseline half of the risk-classifier ensemble (TF-IDF + LogisticRegression)
+scipy>=1.13                   # sparse hstack for the baseline's word+char TF-IDF features
+joblib>=1.4                   # (de)serialises the saved baseline model
 
 fastapi>=0.115
 uvicorn[standard]>=0.30
