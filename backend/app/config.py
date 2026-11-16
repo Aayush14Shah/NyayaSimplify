@@ -10,7 +10,11 @@ class Settings(BaseSettings):
     tesseract_lang: str = "eng"          # e.g. "eng+guj+hin" once those language packs are installed
     tesseract_cmd: Optional[str] = None  # only needed if tesseract is not on PATH (common on Windows)
     tesseract_psm: int = 4               # 3=auto, 4=single column, 6=uniform block. A/B test on YOUR photos.
-    ocr_preprocess: bool = True          # OpenCV cleanup. Measure with/without - it does not always help.
+    # "auto" (default): run OCR on both the preprocessed and raw image, keep whichever Tesseract
+    # itself scores higher confidence - on a decent-quality photo our adaptive threshold/deskew can
+    # score 10-25 points WORSE than Tesseract's own binarisation (measured on a real stamped/notarised
+    # scan); "on"/"off" force one or the other (e.g. for the /v1/dev/ocr A/B comparison).
+    ocr_preprocess: Literal["auto", "on", "off"] = "auto"
     pdf_render_dpi: int = 300
     max_pages: int = 40
     low_ocr_confidence: float = 60.0     # below this, the response carries a "retake the photo" warning

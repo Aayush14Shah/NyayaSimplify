@@ -69,7 +69,7 @@ _THAT_START = re.compile(
     r"(?:\bThat\b|\bThal\b)\s+(?:the|said|Orginal|Original|Licensee|Licensor|by|leave)\b|"
     r"\b(?:The\s+)?License[ec]\s+s[ht]all\b|"
     r"\b(?:The\s+)?Licens[ao]r\s+s[ht]all\b|"
-    r"\b(?:If|It)\s+(?:however|threugh|through|being\s+the\s+express)\b|"
+    r"\b(?:If|It|tt)\s+(?:however|threugh|through|being\s+the\s+express)\b|"
     r"\d{1,2}[:.]\s*(?:Tha\.|That|The|Licensee|Licensor)\b"
     r")",
     re.I,
@@ -214,12 +214,28 @@ def _segment_numbered(lines: List[str], warnings: List[str]) -> Optional[List[Se
     if len(pre) >= MIN_SEGMENT_CHARS:
         segs.append(Segment("preamble", None, pre))
 
+    recovered = 0
     for k, (idx, num, col) in enumerate(best_chain):
         end = best_chain[k + 1][0] if k + 1 < len(best_chain) else len(lines)
-        body = [lines[idx][col:]] + lines[idx + 1:end]
-        text = _join(body)
-        if len(text) >= MIN_SEGMENT_CHARS:
-            segs.append(Segment("clause", str(num), text))
+        # Recover additional clause starts inside this gap whose number marker OCR destroyed so
+        # completely it never became a chain candidate at all (e.g. "2." -> unrecognisable junk),
+        # but whose clause-opening language survived - see _THAT_START. A nested sub-list inside a
+        # clause's own body ("1. Electricity... 2. Water...") does NOT match _THAT_START's
+        # clause-opening phrasing, so it stays merged into the parent clause as before.
+        inner = [i for i in range(idx + 1, end) if _THAT_START.search(lines[i])]
+        bounds = [idx] + inner
+        for j, bidx in enumerate(bounds):
+            bend = bounds[j + 1] if j + 1 < len(bounds) else end
+            body = [lines[bidx][col:] if j == 0 else lines[bidx]] + lines[bidx + 1:bend]
+            text = _join(body)
+            if len(text) >= MIN_SEGMENT_CHARS:
+                segs.append(Segment("clause", str(num) if j == 0 else None, text))
+                recovered += j > 0
+    if recovered:
+        warnings.append(
+            f"{recovered} additional clause boundary/boundaries were recovered from clause-opening "
+            "language rather than a number (OCR lost those markers entirely); their clause numbers are unknown."
+        )
     return segs
 
 
