@@ -67,6 +67,7 @@ _THAT_START = re.compile(
     r"^\s*.{0,12}?"
     r"(?:"
     r"(?:\bThat\b|\bThal\b)\s+(?:the|said|Orginal|Original|Licensee|Licensor|by|leave)\b|"
+    r"\bThat(?:the|he)\b|"  # OCR drops the space: "Thatthe Original agreement..." / "Thathe said premises..."
     r"\b(?:The\s+)?License[ec]\s+s[ht]all\b|"
     r"\b(?:The\s+)?Licens[ao]r\s+s[ht]all\b|"
     r"\b(?:If|It|tt)\s+(?:however|threugh|through|being\s+the\s+express)\b|"

@@ -12,7 +12,7 @@ import unicodedata
 
 from app.config import settings
 from app.schemas import Clause, DocStatus, DocumentResult, OCRInfo, Stage
-from app.services import clause_classifier, risk_classifier, simplifier, stubs
+from app.services import clause_classifier, risk_classifier, risk_explainer, simplifier, stubs
 from app.services.ocr import OCRUnavailable, UnsupportedFile, extract_text
 from app.services.segmentation import segment_pages
 from app.store import DocumentStore
@@ -121,8 +121,22 @@ def run_pipeline(doc_id: str, data: bytes, store: DocumentStore) -> None:
             normalised_risk = [_normalize_for_classifier(c.original_clause) for c in operative]
             risk_levels = risk_classifier.classify_texts(normalised_risk)
             for c, risk_level in zip(operative, risk_levels):
-                _, reason, consequence = stubs.assess_risk(c.original_clause, c.clause_type)
-                c.risk_level, c.risk_reason, c.consequence = risk_level, reason, consequence
+                c.risk_level = risk_level
+            if settings.risk_explainer == "real":
+                # Conditioned on A5's clause_type and A6's risk_level, which were just set above -
+                # see risk_explainer.py's module docstring for why (post-hoc rationalization of
+                # whatever label A5/A6 already produced, not independent reasoning).
+                clause_types = [c.clause_type or "other" for c in operative]
+                explanations = risk_explainer.explain_texts(normalised_risk, clause_types, risk_levels)
+                for c, e in zip(operative, explanations):
+                    c.risk_reason, c.consequence = e["risk_reason"], e["consequence"]
+            else:
+                # A6 only predicts risk_level (see risk_classifier.py docstring); risk_reason/consequence
+                # free text is not generated yet. Say so honestly instead of showing stubs.assess_risk's
+                # "model is still being trained" message, which is wrong now that A6 is live.
+                for c in operative:
+                    c.risk_reason = "This risk level was predicted automatically; a detailed explanation isn't available yet."
+                    c.consequence = "Consequence details aren't generated yet for this clause."
         else:
             for c in operative:
                 c.risk_level, c.risk_reason, c.consequence = stubs.assess_risk(c.original_clause, c.clause_type)
@@ -140,6 +154,7 @@ def run_pipeline(doc_id: str, data: bytes, store: DocumentStore) -> None:
 
         log.info("A5 mode=%s labels=%s", settings.clause_classifier, [c.clause_type for c in operative])
         log.info("A6 mode=%s risk_levels=%s", settings.risk_classifier, [c.risk_level for c in operative])
+        log.info("A7b (risk_explainer) mode=%s", settings.risk_explainer)
         log.info("A7 mode=%s", settings.simplifier)
         # ---- A9: build the retrieval index here (embeddings + FAISS) ----
         store.update(doc_id, stage=Stage.indexing)

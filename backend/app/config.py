@@ -32,6 +32,9 @@ class Settings(BaseSettings):
     simplifier: Literal["stub", "real"] = "stub"
     simplifier_model_dir: Optional[str] = None
     simplifier_base_model: str = "google/flan-t5-base"  # frozen base the LoRA adapter sits on
+    risk_explainer: Literal["stub", "real"] = "stub"
+    risk_explainer_model_dir: Optional[str] = None
+    risk_explainer_base_model: str = "google/flan-t5-base"  # separate LoRA adapter, same frozen base
 
 
 settings = Settings()

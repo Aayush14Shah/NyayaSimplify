@@ -1,0 +1,13 @@
+# Core data & numerics (a7b_train.py)
+numpy>=1.26
+pandas>=2.0
+
+# Flan-T5 + LoRA fine-tuning (a7b_train.py)
+torch>=2.2
+transformers>=4.40
+accelerate>=0.30               # required by transformers Trainer-adjacent utilities on newer versions
+peft>=0.10                     # LoRA adapters
+sentencepiece>=0.2             # T5 tokenizer
+
+# Evaluation (a7b_train.py)
+rouge_score>=0.1                # ROUGE-L against reference risk_reason/consequence text
