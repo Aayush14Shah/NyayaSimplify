@@ -42,6 +42,21 @@ export default function RootLayout() {
           name="chat"
           options={{ animation: 'slide_from_right' }}
         />
+        {/* R8 / Phase 3 — Prepare Documents (tracker + stamp-duty estimator) */}
+        <Stack.Screen
+          name="documents"
+          options={{ animation: 'slide_from_right' }}
+        />
+        {/* R8 / Phase 4 — Register & Verify (tracker + office lookup) */}
+        <Stack.Screen
+          name="register"
+          options={{ animation: 'slide_from_right' }}
+        />
+        {/* R14 — Key Dates (deadline engine) */}
+        <Stack.Screen
+          name="timeline"
+          options={{ animation: 'slide_from_right' }}
+        />
       </Stack>
       <StatusBar style="dark" />
     </AppProvider>

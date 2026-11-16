@@ -6,20 +6,50 @@ import React, {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useState,
   type ReactNode,
 } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { getLocales } from 'expo-localization';
+
 import type { ChatMessage, ComprehensionLevel, Document } from '@/types';
 import {
   generateProcessChecklist,
   type PhaseId,
   type ProcessStep,
 } from '@/constants/checklistRules';
+import {
+  DEFAULT_LOCALE,
+  LOCALE_CODES,
+  type LocaleCode,
+} from '@/i18n/translations';
+
+const LOCALE_STORAGE_KEY = 'nyayasimplify.locale';
+
+function isLocaleCode(value: string | null | undefined): value is LocaleCode {
+  return !!value && (LOCALE_CODES as string[]).includes(value);
+}
+
+/** Best-effort device language, used only until the saved choice loads. */
+function detectDeviceLocale(): LocaleCode {
+  try {
+    const code = getLocales()[0]?.languageCode;
+    if (isLocaleCode(code)) return code;
+  } catch {
+    // expo-localization unavailable — fall through to the default.
+  }
+  return DEFAULT_LOCALE;
+}
 
 interface AppContextType {
   /** Currently selected comprehension level */
   comprehensionLevel: ComprehensionLevel;
   setComprehensionLevel: (level: ComprehensionLevel) => void;
+
+  /** R13 — UI language, persisted across restarts. */
+  locale: LocaleCode;
+  setLocale: (locale: LocaleCode) => void;
 
   /** All previously scanned documents (history) */
   documents: Document[];
@@ -54,6 +84,11 @@ interface AppContextType {
   /** R7 — Record that a clause was genuinely read (called after a dwell). */
   markClauseViewed: (documentId: string, clauseId: number) => void;
 
+  /** R8 / Phase 3 — Prepare-Documents tracker ticks, keyed by DocItem id. */
+  docTracker: Record<string, true>;
+  /** R8 — Tick / untick one Phase-3 document item. */
+  toggleDocItem: (itemId: string) => void;
+
   /** R8 — Update a document's extracted info (rent/duration/state manual override) */
   updateExtractedInfo: (
     documentId: string,
@@ -72,6 +107,8 @@ const AppContext = createContext<AppContextType | undefined>(undefined);
 export function AppProvider({ children }: { children: ReactNode }) {
   const [comprehensionLevel, setComprehensionLevel] =
     useState<ComprehensionLevel>('adult');
+  // R13 — UI language. Seeded from the device, replaced by the saved choice.
+  const [locale, setLocaleState] = useState<LocaleCode>(detectDeviceLocale);
   const [documents, setDocuments] = useState<Document[]>([]);
   const [currentDocument, setCurrentDocument] = useState<Document | null>(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -82,6 +119,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   );
   // R7/R6 — clause-level reading coverage (see markClauseViewed).
   const [viewedClauses, setViewedClauses] = useState<Record<string, true>>({});
+  // R8 / Phase 3 — Prepare-Documents tracker (see toggleDocItem).
+  const [docTracker, setDocTracker] = useState<Record<string, true>>({});
 
   const addDocument = (doc: Document) => {
     setDocuments((prev) => [doc, ...prev]);
@@ -90,6 +129,28 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const removeDocument = (id: string) => {
     setDocuments((prev) => prev.filter((d) => d.id !== id));
   };
+
+  // R13 — restore the saved language once, on launch.
+  useEffect(() => {
+    let cancelled = false;
+    AsyncStorage.getItem(LOCALE_STORAGE_KEY)
+      .then((saved) => {
+        if (!cancelled && isLocaleCode(saved)) setLocaleState(saved);
+      })
+      .catch(() => {
+        // Storage unavailable — the device guess stands.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const setLocale = useCallback((next: LocaleCode) => {
+    setLocaleState(next);
+    AsyncStorage.setItem(LOCALE_STORAGE_KEY, next).catch(() => {
+      // Persisting is best-effort; the in-memory choice still applies.
+    });
+  }, []);
 
   const toggleJourneyStep = useCallback((stepId: string) => {
     setJourneyChecklist((prev) =>
@@ -112,6 +173,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const resetJourneyChecklist = useCallback(() => {
     setJourneyChecklist(generateProcessChecklist());
     setViewedClauses({});
+    setDocTracker({});
   }, []);
 
   const markClauseViewed = useCallback(
@@ -121,6 +183,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
     },
     [],
   );
+
+  const toggleDocItem = useCallback((itemId: string) => {
+    setDocTracker((prev) => {
+      if (prev[itemId]) {
+        const next = { ...prev };
+        delete next[itemId];
+        return next;
+      }
+      return { ...prev, [itemId]: true };
+    });
+  }, []);
 
   const updateExtractedInfo = (
     documentId: string,
@@ -178,6 +251,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       value={{
         comprehensionLevel,
         setComprehensionLevel,
+        locale,
+        setLocale,
         documents,
         addDocument,
         removeDocument,
@@ -192,6 +267,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         resetJourneyChecklist,
         viewedClauses,
         markClauseViewed,
+        docTracker,
+        toggleDocItem,
         updateExtractedInfo,
         chatMessages,
         addChatMessage,

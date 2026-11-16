@@ -13,20 +13,29 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 
 import { JourneyProgressBar } from '@/components/JourneyProgressBar';
-import {
-  Colors,
-  COMPREHENSION_META,
-  FontSize,
-  Spacing,
-  BorderRadius,
-} from '@/constants/theme';
+import { Colors, FontSize, Spacing, BorderRadius } from '@/constants/theme';
 import { useAppContext } from '@/contexts/AppContext';
+import { useTranslation } from '@/i18n';
+import { LOCALES, type TranslationKey } from '@/i18n/translations';
 import type { ComprehensionLevel } from '@/types';
 
 const LEVEL_ORDER: ComprehensionLevel[] = ['teen', 'adult', 'senior'];
 
+const LEVEL_LABEL: Record<ComprehensionLevel, TranslationKey> = {
+  teen: 'level.teen.label',
+  adult: 'level.adult.label',
+  senior: 'level.senior.label',
+};
+
+const LEVEL_DESC: Record<ComprehensionLevel, TranslationKey> = {
+  teen: 'level.teen.desc',
+  adult: 'level.adult.desc',
+  senior: 'level.senior.desc',
+};
+
 export default function SettingsScreen() {
   const { comprehensionLevel, setComprehensionLevel } = useAppContext();
+  const { t, locale, setLocale } = useTranslation();
 
   return (
     <ScrollView
@@ -37,15 +46,44 @@ export default function SettingsScreen() {
       {/* ---- R8 live journey bar ---- */}
       <JourneyProgressBar style={styles.journeySpacing} />
 
+      {/* ---- Language ---- */}
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>{t('settings.language')}</Text>
+        <Text style={styles.sectionSubtitle}>{t('settings.languageSub')}</Text>
+
+        {LOCALES.map((option) => {
+          const active = locale === option.code;
+          return (
+            <TouchableOpacity
+              key={option.code}
+              style={[styles.optionRow, active && styles.optionRowActive]}
+              activeOpacity={0.7}
+              onPress={() => setLocale(option.code)}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: active }}
+            >
+              <View style={[styles.radio, active && styles.radioActive]}>
+                {active && <View style={styles.radioDot} />}
+              </View>
+              <View style={styles.optionContent}>
+                <Text style={styles.optionLabel}>{option.native}</Text>
+                <Text style={styles.optionDesc}>{option.english}</Text>
+              </View>
+            </TouchableOpacity>
+          );
+        })}
+
+        <Text style={styles.languageNote}>{t('settings.languageNote')}</Text>
+      </View>
+
       {/* ---- Reading level ---- */}
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Reading level</Text>
+        <Text style={styles.sectionTitle}>{t('settings.readingLevel')}</Text>
         <Text style={styles.sectionSubtitle}>
-          Choose how simplified the explanations are across the app
+          {t('settings.readingLevelSub')}
         </Text>
 
         {LEVEL_ORDER.map((value) => {
-          const option = COMPREHENSION_META[value];
           const active = comprehensionLevel === value;
           return (
             <TouchableOpacity
@@ -53,13 +91,15 @@ export default function SettingsScreen() {
               style={[styles.optionRow, active && styles.optionRowActive]}
               activeOpacity={0.7}
               onPress={() => setComprehensionLevel(value)}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: active }}
             >
               <View style={[styles.radio, active && styles.radioActive]}>
                 {active && <View style={styles.radioDot} />}
               </View>
               <View style={styles.optionContent}>
-                <Text style={styles.optionLabel}>{option.label}</Text>
-                <Text style={styles.optionDesc}>{option.description}</Text>
+                <Text style={styles.optionLabel}>{t(LEVEL_LABEL[value])}</Text>
+                <Text style={styles.optionDesc}>{t(LEVEL_DESC[value])}</Text>
               </View>
             </TouchableOpacity>
           );
@@ -68,27 +108,18 @@ export default function SettingsScreen() {
 
       {/* ---- About ---- */}
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>About NyayaSimplify</Text>
+        <Text style={styles.sectionTitle}>{t('settings.about')}</Text>
         <View style={styles.infoCard}>
-          <Text style={styles.infoText}>
-            NyayaSimplify helps tenants understand rental agreements by
-            simplifying legal language, flagging risky clauses, and answering
-            questions about your specific document.
-          </Text>
-          <Text style={styles.infoVersion}>Version 1.0.0</Text>
+          <Text style={styles.infoText}>{t('settings.aboutBody')}</Text>
+          <Text style={styles.infoVersion}>{t('settings.version')}</Text>
         </View>
       </View>
 
       {/* ---- Disclaimer ---- */}
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Disclaimer</Text>
+        <Text style={styles.sectionTitle}>{t('settings.disclaimer')}</Text>
         <View style={styles.infoCard}>
-          <Text style={styles.infoText}>
-            This application is developed as part of an MSc IT academic project.
-            The analysis provided is AI-assisted and should not be considered
-            professional legal advice. Always consult a qualified legal
-            professional for important decisions.
-          </Text>
+          <Text style={styles.infoText}>{t('settings.disclaimerBody')}</Text>
         </View>
       </View>
 
@@ -96,7 +127,7 @@ export default function SettingsScreen() {
       <View style={styles.section}>
         <TouchableOpacity style={styles.feedbackButton} activeOpacity={0.7}>
           <Ionicons name="mail-outline" size={20} color={Colors.primary} />
-          <Text style={styles.feedbackText}>Send Feedback</Text>
+          <Text style={styles.feedbackText}>{t('settings.feedback')}</Text>
         </TouchableOpacity>
       </View>
     </ScrollView>
@@ -183,6 +214,12 @@ const styles = StyleSheet.create({
     fontSize: FontSize.sm,
     color: Colors.textSecondary,
     marginTop: 2,
+  },
+  languageNote: {
+    fontSize: FontSize.xs,
+    color: Colors.textLight,
+    marginTop: Spacing.xs,
+    lineHeight: 16,
   },
 
   // Info cards

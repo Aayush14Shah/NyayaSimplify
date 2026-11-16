@@ -270,12 +270,13 @@ export default function ResultsScreen() {
     [],
   );
 
-  // ---- Next (UI only for now — the destination screen is wired later) ------
+  // ---- Next → Phase 3 "Prepare Documents" (gated by the read timer) ------
   const handleNext = () => {
     if (!hasRead) {
       showToast('Please read the agreement properly before continuing.');
       return;
     }
+    router.push('/documents' as any);
   };
 
   // ---- Empty state (e.g. opened before a document was selected) ----------
@@ -466,7 +467,7 @@ export default function ResultsScreen() {
         </View>
       </ScrollView>
 
-      {/* ---- Footer: Next (UI only — gated by the read timer) ---- */}
+      {/* ---- Footer: Next → Prepare Documents (gated by the read timer) ---- */}
       <View
         style={[styles.footer, { paddingBottom: insets.bottom + Spacing.sm }]}
       >
