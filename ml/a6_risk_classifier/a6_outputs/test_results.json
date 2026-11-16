@@ -1,0 +1,63 @@
+{
+  "test": {
+    "acc": 0.7123287671232876,
+    "macro_f1": 0.43100604727872455,
+    "kappa": 0.29517241379310344,
+    "risky_to_safe": 2
+  },
+  "per_class": {
+    "caution": {
+      "precision": 0.4444444444444444,
+      "recall": 0.5,
+      "f1-score": 0.47058823529411764,
+      "support": 16.0
+    },
+    "risky": {
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1-score": 0.0,
+      "support": 4.0
+    },
+    "safe": {
+      "precision": 0.8148148148148148,
+      "recall": 0.8301886792452831,
+      "f1-score": 0.822429906542056,
+      "support": 53.0
+    },
+    "accuracy": 0.7123287671232876,
+    "macro avg": {
+      "precision": 0.419753086419753,
+      "recall": 0.44339622641509435,
+      "f1-score": 0.43100604727872455,
+      "support": 73.0
+    },
+    "weighted avg": {
+      "precision": 0.6889903602232369,
+      "recall": 0.7123287671232876,
+      "f1-score": 0.7002492713895185,
+      "support": 73.0
+    }
+  },
+  "classes": [
+    "caution",
+    "risky",
+    "safe"
+  ],
+  "confusion_matrix": [
+    [
+      8,
+      0,
+      8
+    ],
+    [
+      2,
+      0,
+      2
+    ],
+    [
+      8,
+      1,
+      44
+    ]
+  ]
+}

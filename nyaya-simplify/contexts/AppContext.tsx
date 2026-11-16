@@ -2,13 +2,54 @@
 // NyayaSimplify — App-wide state (React Context)
 // "React Context API (Redux is unnecessary at this scope)" — Master Doc §6
 // ---------------------------------------------------------------------------
-import React, { createContext, useContext, useState, type ReactNode } from 'react';
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useState,
+  type ReactNode,
+} from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { getLocales } from 'expo-localization';
+
 import type { ChatMessage, ComprehensionLevel, Document } from '@/types';
+import {
+  generateProcessChecklist,
+  type PhaseId,
+  type ProcessStep,
+} from '@/constants/checklistRules';
+import {
+  DEFAULT_LOCALE,
+  LOCALE_CODES,
+  type LocaleCode,
+} from '@/i18n/translations';
+
+const LOCALE_STORAGE_KEY = 'nyayasimplify.locale';
+
+function isLocaleCode(value: string | null | undefined): value is LocaleCode {
+  return !!value && (LOCALE_CODES as string[]).includes(value);
+}
+
+/** Best-effort device language, used only until the saved choice loads. */
+function detectDeviceLocale(): LocaleCode {
+  try {
+    const code = getLocales()[0]?.languageCode;
+    if (isLocaleCode(code)) return code;
+  } catch {
+    // expo-localization unavailable — fall through to the default.
+  }
+  return DEFAULT_LOCALE;
+}
 
 interface AppContextType {
   /** Currently selected comprehension level */
   comprehensionLevel: ComprehensionLevel;
   setComprehensionLevel: (level: ComprehensionLevel) => void;
+
+  /** R13 — UI language, persisted across restarts. */
+  locale: LocaleCode;
+  setLocale: (locale: LocaleCode) => void;
 
   /** All previously scanned documents (history) */
   documents: Document[];
@@ -23,15 +64,30 @@ interface AppContextType {
   isLoading: boolean;
   setIsLoading: (loading: boolean) => void;
 
-  /** R8 — Toggle a checklist item completed/uncompleted per document */
-  updateChecklistItem: (
-    documentId: string,
-    itemId: string,
-    completed: boolean,
-  ) => void;
+  /** R8 — The single Sign-Safe journey checklist (global; scan → move-in).
+   *  Lives outside any document so it can start at 0 on Home and keep
+   *  growing as the user moves through the app. */
+  journeyChecklist: ProcessStep[];
+  /** R8 — Tick / untick a journey step */
+  toggleJourneyStep: (stepId: string) => void;
+  /** R8 — Mark one journey step done (auto-advance from app actions) */
+  completeJourneyStep: (stepId: string) => void;
+  /** R8 — Mark every step in a phase done (auto-advance from app actions) */
+  completeJourneyPhase: (phaseId: PhaseId) => void;
+  /** R8 — Reset the journey back to a fresh, untouched checklist */
+  resetJourneyChecklist: () => void;
 
-  /** R8 — Replace a document's checklist with a freshly generated one (from rule table) */
-  setDocumentChecklist: (documentId: string, checklist: Document['checklist']) => void;
+  /** R7/R6 — Clause coverage: clauses the user has actually opened and dwelt
+   *  on. Keyed `${documentId}:${clauseId}` so a new document never inherits
+   *  another document's reading credit. */
+  viewedClauses: Record<string, true>;
+  /** R7 — Record that a clause was genuinely read (called after a dwell). */
+  markClauseViewed: (documentId: string, clauseId: number) => void;
+
+  /** R8 / Phase 3 — Prepare-Documents tracker ticks, keyed by DocItem id. */
+  docTracker: Record<string, true>;
+  /** R8 — Tick / untick one Phase-3 document item. */
+  toggleDocItem: (itemId: string) => void;
 
   /** R8 — Update a document's extracted info (rent/duration/state manual override) */
   updateExtractedInfo: (
@@ -51,10 +107,20 @@ const AppContext = createContext<AppContextType | undefined>(undefined);
 export function AppProvider({ children }: { children: ReactNode }) {
   const [comprehensionLevel, setComprehensionLevel] =
     useState<ComprehensionLevel>('adult');
+  // R13 — UI language. Seeded from the device, replaced by the saved choice.
+  const [locale, setLocaleState] = useState<LocaleCode>(detectDeviceLocale);
   const [documents, setDocuments] = useState<Document[]>([]);
   const [currentDocument, setCurrentDocument] = useState<Document | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [chatMessages, setChatMessages] = useState<Record<string, ChatMessage[]>>({});
+  // R8 — single global journey checklist, seeded at 0 progress on app launch.
+  const [journeyChecklist, setJourneyChecklist] = useState<ProcessStep[]>(() =>
+    generateProcessChecklist(),
+  );
+  // R7/R6 — clause-level reading coverage (see markClauseViewed).
+  const [viewedClauses, setViewedClauses] = useState<Record<string, true>>({});
+  // R8 / Phase 3 — Prepare-Documents tracker (see toggleDocItem).
+  const [docTracker, setDocTracker] = useState<Record<string, true>>({});
 
   const addDocument = (doc: Document) => {
     setDocuments((prev) => [doc, ...prev]);
@@ -64,35 +130,70 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setDocuments((prev) => prev.filter((d) => d.id !== id));
   };
 
-  const updateChecklistItem = (
-    documentId: string,
-    itemId: string,
-    completed: boolean,
-  ) => {
-    const updateDoc = (d: Document): Document => {
-      if (d.id !== documentId) return d;
-      return {
-        ...d,
-        checklist: (d.checklist ?? []).map((item) =>
-          item.id === itemId ? { ...item, completed } : item,
-        ),
-      };
+  // R13 — restore the saved language once, on launch.
+  useEffect(() => {
+    let cancelled = false;
+    AsyncStorage.getItem(LOCALE_STORAGE_KEY)
+      .then((saved) => {
+        if (!cancelled && isLocaleCode(saved)) setLocaleState(saved);
+      })
+      .catch(() => {
+        // Storage unavailable — the device guess stands.
+      });
+    return () => {
+      cancelled = true;
     };
-    setDocuments((prev) => prev.map(updateDoc));
-    setCurrentDocument((prev) => (prev ? updateDoc(prev) : prev));
-  };
+  }, []);
 
-  const setDocumentChecklist = (
-    documentId: string,
-    checklist: Document['checklist'],
-  ) => {
-    const updateDoc = (d: Document): Document => {
-      if (d.id !== documentId) return d;
-      return { ...d, checklist };
-    };
-    setDocuments((prev) => prev.map(updateDoc));
-    setCurrentDocument((prev) => (prev ? updateDoc(prev) : prev));
-  };
+  const setLocale = useCallback((next: LocaleCode) => {
+    setLocaleState(next);
+    AsyncStorage.setItem(LOCALE_STORAGE_KEY, next).catch(() => {
+      // Persisting is best-effort; the in-memory choice still applies.
+    });
+  }, []);
+
+  const toggleJourneyStep = useCallback((stepId: string) => {
+    setJourneyChecklist((prev) =>
+      prev.map((s) => (s.id === stepId ? { ...s, completed: !s.completed } : s)),
+    );
+  }, []);
+
+  const completeJourneyStep = useCallback((stepId: string) => {
+    setJourneyChecklist((prev) =>
+      prev.map((s) => (s.id === stepId ? { ...s, completed: true } : s)),
+    );
+  }, []);
+
+  const completeJourneyPhase = useCallback((phaseId: PhaseId) => {
+    setJourneyChecklist((prev) =>
+      prev.map((s) => (s.phaseId === phaseId ? { ...s, completed: true } : s)),
+    );
+  }, []);
+
+  const resetJourneyChecklist = useCallback(() => {
+    setJourneyChecklist(generateProcessChecklist());
+    setViewedClauses({});
+    setDocTracker({});
+  }, []);
+
+  const markClauseViewed = useCallback(
+    (documentId: string, clauseId: number) => {
+      const key = `${documentId}:${clauseId}`;
+      setViewedClauses((prev) => (prev[key] ? prev : { ...prev, [key]: true }));
+    },
+    [],
+  );
+
+  const toggleDocItem = useCallback((itemId: string) => {
+    setDocTracker((prev) => {
+      if (prev[itemId]) {
+        const next = { ...prev };
+        delete next[itemId];
+        return next;
+      }
+      return { ...prev, [itemId]: true };
+    });
+  }, []);
 
   const updateExtractedInfo = (
     documentId: string,
@@ -150,6 +251,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       value={{
         comprehensionLevel,
         setComprehensionLevel,
+        locale,
+        setLocale,
         documents,
         addDocument,
         removeDocument,
@@ -157,8 +260,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setCurrentDocument,
         isLoading,
         setIsLoading,
-        updateChecklistItem,
-        setDocumentChecklist,
+        journeyChecklist,
+        toggleJourneyStep,
+        completeJourneyStep,
+        completeJourneyPhase,
+        resetJourneyChecklist,
+        viewedClauses,
+        markClauseViewed,
+        docTracker,
+        toggleDocItem,
         updateExtractedInfo,
         chatMessages,
         addChatMessage,

@@ -27,10 +27,10 @@ import {
   Spacing,
 } from '@/constants/theme';
 import {
-  generateProcessChecklist,
   groupByPhase,
   PHASES,
   type PhaseGroup,
+  type PhaseId,
   type ProcessStep,
 } from '@/constants/checklistRules';
 import { useAppContext } from '@/contexts/AppContext';
@@ -38,16 +38,34 @@ import { useAppContext } from '@/contexts/AppContext';
 type ExpandedState = Record<string, boolean>;
 type PhasesCollapsed = Record<string, boolean>;
 
+/** Phases that have a dedicated helper screen behind them. */
+const PHASE_ACTION: Partial<
+  Record<
+    PhaseId,
+    {
+      route: string;
+      label: string;
+      icon: 'calculator-outline' | 'business-outline';
+    }
+  >
+> = {
+  phase_docs: {
+    route: '/documents',
+    label: 'Open tracker & stamp-duty estimator',
+    icon: 'calculator-outline',
+  },
+  phase_authority: {
+    route: '/register',
+    label: 'Open registration & verification guide',
+    icon: 'business-outline',
+  },
+};
+
 export default function ChecklistScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const {
-    currentDocument,
-    updateChecklistItem,
-    setDocumentChecklist,
-  } = useAppContext();
-
-  const doc = currentDocument;
+  const { journeyChecklist, toggleJourneyStep, resetJourneyChecklist } =
+    useAppContext();
 
   // ---- Per-phase collapse/expand (the 6 phase headers are collapsible) ----
   const [phasesCollapsed, setPhasesCollapsed] = useState<PhasesCollapsed>({});
@@ -61,39 +79,15 @@ export default function ChecklistScreen() {
     setExpanded((prev) => ({ ...prev, [stepId]: !prev[stepId] }));
   };
 
-  // ---- Derive the checklist. If doc already has one, use it; otherwise
-  //      seed the static process checklist. --------------------------------------------------------------
-  const processSteps: ProcessStep[] = useMemo(() => {
-    if (doc?.checklist && doc.checklist.length > 0) {
-      // Doc already has checklist stored (possibly a legacy non-process one).
-      // Cast is acceptable: the UI only uses {id,title,description,completed}
-      // at minimum, plus process-only fields (quickSummary, proTips, phaseId)
-      // which are all optional/guarded on this screen.
-      return doc.checklist as unknown as ProcessStep[];
-    }
-    // New document — build the process-based checklist fresh from rules.
-    const fresh = generateProcessChecklist();
-    if (doc?.id) setDocumentChecklist(doc.id, fresh);
-    return fresh;
-  }, [doc, setDocumentChecklist]);
+  // ---- The single global journey checklist (R8). It lives in AppContext so
+  //      progress starts at 0 on Home and advances automatically as the user
+  //      moves through the app. No per-document seeding is needed any more. --
+  const processSteps: ProcessStep[] = journeyChecklist;
 
-  // ---- Fallback: if the doc has a checklist WITHOUT phaseId (e.g. legacy
-  //      6-item rent checklist), group it under a single "All steps" phase.
-  const groupedPhases: PhaseGroup[] = useMemo(() => {
-    const hasAnyPhaseId = processSteps.some((s) => !!s.phaseId);
-    if (hasAnyPhaseId) return groupByPhase(processSteps);
-    return [
-      {
-        phase: {
-          id: 'phase_legacy',
-          title: 'All steps',
-          subtitle: 'Steps imported from a previous checklist',
-          icon: 'document-text-outline',
-        },
-        steps: processSteps,
-      },
-    ];
-  }, [processSteps]);
+  const groupedPhases: PhaseGroup[] = useMemo(
+    () => groupByPhase(processSteps),
+    [processSteps],
+  );
 
   // ---- Counters for progress bar ------------------------------------------
   const totalCount = processSteps.length;
@@ -101,15 +95,12 @@ export default function ChecklistScreen() {
   const progressPct = totalCount === 0 ? 0 : (completedCount / totalCount) * 100;
 
   // ---- Handlers -----------------------------------------------------------
-  const handleToggle = (stepId: string, checked: boolean) => {
-    if (!doc) return;
-    updateChecklistItem(doc.id, stepId, checked);
+  const handleToggle = (stepId: string) => {
+    toggleJourneyStep(stepId);
   };
 
   const resetChecklist = () => {
-    if (!doc) return;
-    const fresh = generateProcessChecklist();
-    setDocumentChecklist(doc.id, fresh);
+    resetJourneyChecklist();
   };
 
   const openFinder = (mode: 'notary' | 'registrar' | 'police') => {
@@ -121,46 +112,23 @@ export default function ChecklistScreen() {
     });
   };
 
-  // ---- Empty state --------------------------------------------------------
-  if (!doc) {
+  /** CTA card under Phases 3 & 4 that opens their dedicated helper screen. */
+  const renderPhaseAction = (phaseId: PhaseId) => {
+    const action = PHASE_ACTION[phaseId];
+    if (!action) return null;
     return (
-      <View style={[styles.container, { paddingTop: insets.top }]}>
-        <View style={styles.header}>
-          <Pressable
-            onPress={() => router.back()}
-            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-            style={styles.iconButton}
-            accessibilityRole="button"
-            accessibilityLabel="Go back"
-          >
-            <Ionicons name="arrow-back" size={24} color={Colors.text} />
-          </Pressable>
-          <View style={styles.headerText}>
-            <Text style={styles.headerTitle}>Sign-Safe Checklist</Text>
-          </View>
-          <View style={styles.iconButton} />
-        </View>
-        <View style={styles.empty}>
-          <Ionicons
-            name="checkbox-outline"
-            size={64}
-            color={Colors.border}
-          />
-          <Text style={styles.emptyTitle}>No document selected</Text>
-          <Text style={styles.emptyText}>
-            Open a scanned agreement first. The checklist walks you from
-            scanning to final registration, one step at a time.
-          </Text>
-          <PressableScale
-            style={styles.emptyButton}
-            onPress={() => router.back()}
-          >
-            <Text style={styles.emptyButtonText}>Back to Results</Text>
-          </PressableScale>
-        </View>
-      </View>
+      <PressableScale
+        style={styles.phaseCta}
+        onPress={() => router.push(action.route as any)}
+        accessibilityRole="button"
+        accessibilityLabel={action.label}
+      >
+        <Ionicons name={action.icon} size={16} color="#FFFFFF" />
+        <Text style={styles.phaseCtaText}>{action.label}</Text>
+        <Ionicons name="chevron-forward" size={16} color="#FFFFFF" />
+      </PressableScale>
     );
-  }
+  };
 
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
@@ -319,6 +287,9 @@ export default function ChecklistScreen() {
                 </View>
               </PressableScale>
 
+              {/* Phases 3 and 4 get a direct entry into their helper screen. */}
+              {!collapsed && renderPhaseAction(group.phase.id)}
+
               {!collapsed && (
                 <View style={styles.stepsList}>
                   {group.steps.map((step, idx) => {
@@ -335,9 +306,7 @@ export default function ChecklistScreen() {
                           <View style={styles.stepLeftCol}>
                             <PressableScale
                               scaleTo={0.9}
-                              onPress={() =>
-                                handleToggle(step.id, !step.completed)
-                              }
+                              onPress={() => handleToggle(step.id)}
                               style={styles.checkboxPressable}
                               accessibilityRole="checkbox"
                               accessibilityState={{ checked: step.completed }}
@@ -710,6 +679,24 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
   },
 
+  // Phase-3 direct entry into the Prepare Documents screen
+  phaseCta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    marginTop: Spacing.sm,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm + 2,
+    borderRadius: BorderRadius.md,
+    backgroundColor: Colors.primary,
+  },
+  phaseCtaText: {
+    flex: 1,
+    fontSize: FontSize.sm,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+
   // Step card
   stepWrap: {},
   stepCard: {
@@ -892,38 +879,5 @@ const styles = StyleSheet.create({
     fontSize: FontSize.xs,
     lineHeight: 18,
     color: Colors.textSecondary,
-  },
-
-  // Empty state
-  empty: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: Spacing.xl,
-  },
-  emptyTitle: {
-    fontSize: FontSize.lg,
-    fontWeight: '700',
-    color: Colors.text,
-    marginTop: Spacing.md,
-  },
-  emptyText: {
-    fontSize: FontSize.sm,
-    color: Colors.textSecondary,
-    textAlign: 'center',
-    marginTop: Spacing.sm,
-    lineHeight: 20,
-  },
-  emptyButton: {
-    marginTop: Spacing.lg,
-    backgroundColor: Colors.primary,
-    paddingHorizontal: Spacing.lg,
-    paddingVertical: Spacing.sm + 4,
-    borderRadius: BorderRadius.sm,
-  },
-  emptyButtonText: {
-    color: '#FFFFFF',
-    fontSize: FontSize.md,
-    fontWeight: '600',
   },
 });

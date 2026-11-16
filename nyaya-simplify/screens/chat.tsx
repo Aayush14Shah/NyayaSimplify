@@ -16,12 +16,14 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  TextInputInstance,
   View,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 
+import { JourneyProgressBar } from '@/components/JourneyProgressBar';
 import { PressableScale } from '@/components/PressableScale';
 import {
   BorderRadius,
@@ -64,7 +66,7 @@ export default function ChatScreen() {
 
   const [input, setInput] = useState(params.prefill ?? '');
   const flatRef = useRef<FlatList<ChatMessage>>(null);
-  const inputRef = useRef<TextInput>(null);
+  const inputRef = useRef<TextInputInstance>(null);
 
   // ---- Welcome message (only if chat is empty) ---------------------------
   const messages: ChatMessage[] = useMemo(() => {
@@ -299,6 +301,11 @@ export default function ChatScreen() {
         <View style={styles.iconButton} />
       </View>
 
+      {/* ---- R8 live journey bar ---- */}
+      <View style={styles.journeyWrap}>
+        <JourneyProgressBar />
+      </View>
+
       {/* ---- Messages list ----------------------------------------------- */}
       <FlatList
         ref={flatRef}
@@ -333,7 +340,7 @@ export default function ChatScreen() {
                 ))}
               </View>
             </View>
-          ) : null
+          ) : undefined
         }
       />
 
@@ -433,7 +440,13 @@ const styles = StyleSheet.create({
   // Messages list
   listContent: {
     padding: Spacing.md,
-    paddingTop: Spacing.md,
+    paddingTop: Spacing.sm,
+    paddingBottom: Spacing.sm,
+  },
+
+  // R8 live journey bar
+  journeyWrap: {
+    paddingHorizontal: Spacing.md,
     paddingBottom: Spacing.sm,
   },
 

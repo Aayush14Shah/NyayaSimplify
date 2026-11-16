@@ -7,15 +7,62 @@ one call inside the matching block below - nothing else in the app changes.
 from __future__ import annotations
 
 import logging
+import re
+import unicodedata
 
 from app.config import settings
 from app.schemas import Clause, DocStatus, DocumentResult, OCRInfo, Stage
-from app.services import stubs
+from app.services import clause_classifier, risk_classifier, simplifier, stubs
 from app.services.ocr import OCRUnavailable, UnsupportedFile, extract_text
 from app.services.segmentation import segment_pages
 from app.store import DocumentStore
 
 log = logging.getLogger("nyaya.pipeline")
+
+# --------------------------------------------------------------------------- text normalisation
+
+# Non-ASCII ranges that are almost certainly OCR noise on an English-language agreement:
+#   Devanagari (0900-097F), Gujarati (0A80-0AFF), Arabic (0600-06FF), misc symbols.
+_NON_ASCII_NOISE = re.compile(r"[\u0900-\u097F\u0A80\u0AFF\u0600-\u06FF]+")
+
+# Collapse repeated punctuation left by OCR (e.g. "!!" -> "!", "!," -> ",")
+_REPEATED_PUNCT = re.compile(r"([^\w\s])\1+")
+
+# Common OCR substitution pairs for English legal text:
+_OCR_FIXES = [
+    (re.compile(r"\bshal[!1l]\b", re.I), "shall"),
+    (re.compile(r"\blicense[e]?\b", re.I), "licensee"),    # "Licencse" / "Licensce"
+    (re.compile(r"\bta\b"), "to"),                          # "ta" misread for "to"
+    (re.compile(r"\bba\b"), "be"),                          # "ba" misread for "be"
+]
+
+
+def _normalize_for_classifier(text: str) -> str:
+    """Light cleanup applied to raw OCR text before it enters the A5 DistilBERT model.
+
+    Goal: bring production OCR text closer to the clean `normalized_clause` column the
+    model was trained on, without mangling the legal content.
+
+    Rules (deliberately conservative):
+      1. NFKC normalisation — collapses Unicode compatibility variants (e.g. full-width chars).
+      2. Strip non-ASCII noise blocks (Devanagari/Gujarati from rubber-stamp OCR hallucinations).
+      3. Collapse hard line-breaks to spaces (OCR wraps every line).
+      4. Fix a handful of high-frequency OCR substitution errors found in real test documents.
+      5. Collapse repeated punctuation and excess whitespace.
+    """
+    # 1. Unicode normalise
+    text = unicodedata.normalize("NFKC", text)
+    # 2. Strip non-ASCII noise (keeps ASCII punctuation, digits, spaces)
+    text = _NON_ASCII_NOISE.sub(" ", text)
+    # 3. Hard line-breaks → spaces (OCR inserts a newline at every visual line-wrap)
+    text = text.replace("\r\n", " ").replace("\n", " ").replace("\r", " ")
+    # 4. Common OCR substitutions
+    for pat, fix in _OCR_FIXES:
+        text = pat.sub(fix, text)
+    # 5. Collapse repeated punctuation then excess whitespace
+    text = _REPEATED_PUNCT.sub(r"\1", text)
+    text = re.sub(r" {2,}", " ", text).strip()
+    return text
 
 
 def run_pipeline(doc_id: str, data: bytes, store: DocumentStore) -> None:
@@ -29,6 +76,15 @@ def run_pipeline(doc_id: str, data: bytes, store: DocumentStore) -> None:
         warnings = list(seg.warnings)
         if ocr.confidence is not None and ocr.confidence < settings.low_ocr_confidence:
             warnings.insert(0, "The scan quality is low, so some text may be misread. Retake the photo in good light for better results.")
+        # Hard reject extremely poor scans before wasting A5/A6/A7 on garbage text.
+        # Threshold 55 is below any usable scan; screen photos typically score 30-50.
+        if ocr.confidence is not None and ocr.confidence < 55:
+            raise UnsupportedFile(
+                f"The photo quality is too low to read this document reliably "
+                f"(confidence {ocr.confidence:.0f}%). "
+                "Please use Microsoft Lens to scan the document and upload the PDF, "
+                "or take a clearer photo with the document flat on a table in good lighting."
+            )
         if not seg.segments:
             raise UnsupportedFile("No readable text was found. Try a clearer photo of the agreement.")
 
@@ -48,17 +104,43 @@ def run_pipeline(doc_id: str, data: bytes, store: DocumentStore) -> None:
 
         # ---- A5 / A6 / A7: swap stub -> real model wrappers here (keep signatures) ----
         store.update(doc_id, stage=Stage.classifying)
-        for c in operative:
-            c.clause_type = stubs.classify_clause(c.original_clause)
+        if settings.clause_classifier == "real":
+            # Normalise raw OCR text before feeding DistilBERT: brings production input
+            # closer to the clean `normalized_clause` column the model was trained on.
+            normalised = [_normalize_for_classifier(c.original_clause) for c in operative]
+            labels = clause_classifier.classify_texts(normalised)
+            for c, label in zip(operative, labels):
+                c.clause_type = label
+        else:
+            for c in operative:
+                c.clause_type = stubs.classify_clause(c.original_clause)
 
         store.update(doc_id, stage=Stage.assessing_risk)
-        for c in operative:
-            c.risk_level, c.risk_reason, c.consequence = stubs.assess_risk(c.original_clause, c.clause_type)
+        if settings.risk_classifier == "real":
+            # Reuse the same OCR cleanup applied before A5 (see _normalize_for_classifier above).
+            normalised_risk = [_normalize_for_classifier(c.original_clause) for c in operative]
+            risk_levels = risk_classifier.classify_texts(normalised_risk)
+            for c, risk_level in zip(operative, risk_levels):
+                _, reason, consequence = stubs.assess_risk(c.original_clause, c.clause_type)
+                c.risk_level, c.risk_reason, c.consequence = risk_level, reason, consequence
+        else:
+            for c in operative:
+                c.risk_level, c.risk_reason, c.consequence = stubs.assess_risk(c.original_clause, c.clause_type)
 
         store.update(doc_id, stage=Stage.simplifying)
-        for c in operative:
-            c.level_teen, c.level_adult, c.level_senior = stubs.simplify(c.original_clause)
+        if settings.simplifier == "real":
+            # Reuse the same OCR cleanup applied before A5/A6 (see _normalize_for_classifier above).
+            normalised_simplify = [_normalize_for_classifier(c.original_clause) for c in operative]
+            simplified = simplifier.simplify_texts(normalised_simplify)
+            for c, s in zip(operative, simplified):
+                c.level_teen, c.level_adult, c.level_senior = s["teen"], s["adult"], s["senior"]
+        else:
+            for c in operative:
+                c.level_teen, c.level_adult, c.level_senior = stubs.simplify(c.original_clause)
 
+        log.info("A5 mode=%s labels=%s", settings.clause_classifier, [c.clause_type for c in operative])
+        log.info("A6 mode=%s risk_levels=%s", settings.risk_classifier, [c.risk_level for c in operative])
+        log.info("A7 mode=%s", settings.simplifier)
         # ---- A9: build the retrieval index here (embeddings + FAISS) ----
         store.update(doc_id, stage=Stage.indexing)
 

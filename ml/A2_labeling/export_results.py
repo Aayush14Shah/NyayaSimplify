@@ -92,7 +92,7 @@ def main():
         if r["language"].lower() != "english":         reasons.append("translation_check")
         if not main_rec.get("reasoning_first", True):  reasons.append("reasoning_not_first")
         r.update(category_agrees=str(agrees), risk_votes="|".join(votes),
-                 vote_agreement=f"{n}/{len(votes)}", needs_review=str(bool(reasons)),
+                 vote_agreement=f"{n} of {len(votes)}", needs_review=str(bool(reasons)),
                  review_reason=";".join(reasons), label_source="llm",
                  prompt_version=config.PROMPT_VERSION, model=main_rec.get("model", ""))
         stats["labeled"] += 1

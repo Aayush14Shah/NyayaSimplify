@@ -1,7 +1,7 @@
 // ---------------------------------------------------------------------------
 // NyayaSimplify — Design tokens / theme constants
 // ---------------------------------------------------------------------------
-import type { ClauseType, RiskLevel } from '@/types';
+import type { ClauseType, ComprehensionLevel, RiskLevel } from '@/types';
 
 export const Colors = {
   primary: '#1565C0',
@@ -124,19 +124,50 @@ export const RISK_META: Record<RiskLevel, RiskMetaTokens> = {
   },
 };
 
-/** Human-readable labels for machine clause types. */
+/**
+ * Reading-level presentation tokens. Labels describe the reading effort, not
+ * the reader (no age terms), and are the single source of truth for the UI.
+ * The level itself can only be changed in Settings.
+ */
+export interface ComprehensionMetaTokens {
+  label: string;
+  description: string;
+}
+
+export const COMPREHENSION_META: Record<
+  ComprehensionLevel,
+  ComprehensionMetaTokens
+> = {
+  teen: {
+    label: 'Simple',
+    description: 'Simple words and short sentences',
+  },
+  adult: {
+    label: 'Standard',
+    description: 'Plain language, no legal background needed',
+  },
+  senior: {
+    label: 'Extra Clear',
+    description: 'Extra clear wording that avoids dense numbers',
+  },
+};
+
+/** Human-readable labels for machine clause types. Must match ClauseType in types/index.ts. */
 export const CLAUSE_TYPE_LABELS: Record<ClauseType, string> = {
   rent_payment: 'Rent Payment',
   security_deposit: 'Security Deposit',
   termination: 'Termination',
   maintenance: 'Maintenance',
-  penalty: 'Penalty',
+  penalty_and_damages: 'Penalty & Damages',
   utilities: 'Utilities',
-  subletting: 'Subletting',
+  subletting_and_assignment: 'Subletting',
   notice_period: 'Notice Period',
   inspection: 'Inspection',
-  alterations: 'Alterations',
-  taxes: 'Taxes',
+  alterations_and_fixtures: 'Alterations & Fixtures',
+  taxes_and_charges: 'Taxes & Charges',
   dispute_resolution: 'Dispute Resolution',
+  lease_term: 'Lease Term',
+  permitted_use_and_occupancy: 'Permitted Use',
+  renewal_option: 'Renewal Option',
   other: 'Other',
 };

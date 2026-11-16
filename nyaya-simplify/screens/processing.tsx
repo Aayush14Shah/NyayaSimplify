@@ -132,7 +132,7 @@ export default function ProcessingScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { documentId } = useLocalSearchParams<{ documentId?: string }>();
-  const { setCurrentDocument } = useAppContext();
+  const { setCurrentDocument, completeJourneyPhase } = useAppContext();
 
   const [progress, setProgress] = useState(0); // completed steps (0..TOTAL)
   const [result, setResult] = useState<ProcessingResult | null>(null);
@@ -157,7 +157,13 @@ export default function ProcessingScreen() {
     api
       .getResults(documentId ?? 'doc-1')
       .then((data) => mounted && setResult(data))
-      .catch(() => mounted && setError('We could not finish analyzing this document.'));
+      // Show the backend's own reason (e.g. "No readable text was found...",
+      // "Tesseract is not installed") instead of a generic line, so an OCR or
+      // segmentation failure is diagnosable straight from the phone.
+      .catch((err: unknown) => {
+        if (!mounted) return;
+        setError(err instanceof Error ? err.message : 'We could not finish analyzing this document.');
+      });
 
     return () => {
       mounted = false;
@@ -188,10 +194,14 @@ export default function ProcessingScreen() {
       clauses: result.clauses,
       checklist: result.checklist,
       extractedInfo: result.extractedInfo,
+      ocrInfo: result.ocrInfo,
     };
     setCurrentDocument(doc);
+    // R8 — the scan/upload has genuinely finished, so advance the global
+    // journey checklist past "Scan & Capture" automatically.
+    completeJourneyPhase('phase_scan');
     router.replace('/results');
-  }, [result, progress, router, setCurrentDocument]);
+  }, [result, progress, router, setCurrentDocument, completeJourneyPhase]);
 
   // ---- Animate progress bar + hero -------------------------------------
   useEffect(() => {

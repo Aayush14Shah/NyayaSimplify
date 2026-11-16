@@ -1,25 +1,26 @@
 // ---------------------------------------------------------------------------
 // R6 — Results Screen
 // "Simplified clauses list with color-coded risk badges (green/yellow/red) and
-//  a Teen/Adult/Senior comprehension-level toggle. This is the single most
-//  important screen in the app."
+//  a comprehension level." This is the single most important screen in the app.
 // — Module Priority Guide §R6
 // ---------------------------------------------------------------------------
-import { useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Animated,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 
 import { ClauseCard } from '@/components/ClauseCard';
-import { ComprehensionToggle } from '@/components/ComprehensionToggle';
+import { JourneyProgressBar } from '@/components/JourneyProgressBar';
 import { PressableScale } from '@/components/PressableScale';
+import { ReadingLevelBadge } from '@/components/ReadingLevelBadge';
 import {
   BorderRadius,
   Colors,
@@ -29,9 +30,87 @@ import {
   Spacing,
 } from '@/constants/theme';
 import { useAppContext } from '@/contexts/AppContext';
-import type { RiskLevel } from '@/types';
+import type { OcrInfo, RiskLevel } from '@/types';
+
+// ---------------------------------------------------------------------------
+// OCR / Scan quality badge
+// ---------------------------------------------------------------------------
+interface ScanQualityBadgeProps {
+  ocrInfo: OcrInfo;
+}
+
+function ScanQualityBadge({ ocrInfo }: ScanQualityBadgeProps) {
+  const { method, confidence } = ocrInfo;
+
+  let icon: string;
+  let label: string;
+  let sublabel: string | null = null;
+  let color: string;
+  let bgColor: string;
+
+  if (method === 'pdf_text') {
+    icon = '📄';
+    label = 'Digital PDF — 100% text accuracy';
+    color = Colors.safe;
+    bgColor = '#ECFDF5'; // green-50
+  } else if (method === 'mixed') {
+    icon = '📄';
+    label = 'Mixed — digital + scanned pages';
+    color = Colors.textSecondary;
+    bgColor = Colors.surface;
+  } else {
+    // 'ocr' — scanned / photo
+    const conf = confidence ?? 0;
+    icon = '📷';
+    if (conf >= 80) {
+      label = `Scanned · ${conf.toFixed(0)}% quality`;
+      color = Colors.safe;
+      bgColor = '#ECFDF5';
+    } else {
+      label = `Scanned · ${conf.toFixed(0)}% quality`;
+      sublabel = 'Some text may be misread — use a clearer scan for best results';
+      color = Colors.caution ?? '#D97706';
+      bgColor = '#FFFBEB'; // amber-50
+    }
+  }
+
+  return (
+    <View style={[sqStyles.wrap, { backgroundColor: bgColor, borderColor: color + '33' }]}>
+      <Text style={sqStyles.icon}>{icon}</Text>
+      <View style={sqStyles.textWrap}>
+        <Text style={[sqStyles.label, { color }]}>{label}</Text>
+        {sublabel && <Text style={sqStyles.sublabel}>{sublabel}</Text>}
+      </View>
+    </View>
+  );
+}
+
+const sqStyles = StyleSheet.create({
+  wrap: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: Spacing.sm,
+    marginHorizontal: Spacing.md,
+    marginBottom: Spacing.sm,
+    paddingVertical: Spacing.sm,
+    paddingHorizontal: Spacing.md,
+    borderRadius: BorderRadius.md,
+    borderWidth: 1,
+  },
+  icon: { fontSize: 16, marginTop: 1 },
+  textWrap: { flex: 1 },
+  label: { fontSize: FontSize.sm, fontWeight: '600', lineHeight: 18 },
+  sublabel: { fontSize: FontSize.xs, color: Colors.textSecondary, marginTop: 2, lineHeight: 16 },
+});
 
 const RISK_ORDER: RiskLevel[] = ['risky', 'caution', 'safe'];
+
+/**
+ * Human-behaviour heuristic: a tenant realistically needs at least this long on
+ * the Results screen to skim the risk overview and the flagged clauses before
+ * they can honestly say they have "reviewed" it.
+ */
+const READ_SECONDS = 45;
 
 function formatDate(iso: string): string {
   const date = new Date(iso);
@@ -43,10 +122,50 @@ function formatDate(iso: string): string {
   });
 }
 
+interface CoverageRowProps {
+  label: string;
+  read: number;
+  total: number;
+  color: string;
+}
+
+/** One "N of M read" line in the Review coverage card. */
+function CoverageRow({ label, read, total, color }: CoverageRowProps) {
+  const pct = total === 0 ? 0 : (read / total) * 100;
+  const complete = total > 0 && read === total;
+  return (
+    <View style={styles.coverageRow}>
+      <View style={styles.coverageRowHead}>
+        <View style={[styles.coverageDot, { backgroundColor: color }]} />
+        <Text style={styles.coverageLabel}>{label}</Text>
+        <Text style={styles.coverageCount}>
+          {read} of {total} read
+        </Text>
+        {complete && (
+          <Ionicons
+            name="checkmark-circle"
+            size={16}
+            color={Colors.safe}
+            accessibilityElementsHidden
+          />
+        )}
+      </View>
+      <View style={styles.coverageTrack}>
+        <View
+          style={[
+            styles.coverageFill,
+            { width: `${pct}%`, backgroundColor: color },
+          ]}
+        />
+      </View>
+    </View>
+  );
+}
+
 export default function ResultsScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { currentDocument, comprehensionLevel, setComprehensionLevel } =
+  const { currentDocument, comprehensionLevel, completeJourneyStep, viewedClauses } =
     useAppContext();
 
   const doc = currentDocument;
@@ -58,6 +177,107 @@ export default function ResultsScreen() {
     });
     return tally;
   }, [doc]);
+
+  // ---- Coverage: which flagged clauses the user has actually opened -------
+  const riskyClauses = useMemo(
+    () => doc?.clauses.filter((c) => c.riskLevel === 'risky') ?? [],
+    [doc],
+  );
+  const cautionClauses = useMemo(
+    () => doc?.clauses.filter((c) => c.riskLevel === 'caution') ?? [],
+    [doc],
+  );
+  const riskyRead = useMemo(
+    () =>
+      doc
+        ? riskyClauses.filter((c) => viewedClauses[`${doc.id}:${c.id}`]).length
+        : 0,
+    [doc, riskyClauses, viewedClauses],
+  );
+  const cautionRead = useMemo(
+    () =>
+      doc
+        ? cautionClauses.filter((c) => viewedClauses[`${doc.id}:${c.id}`]).length
+        : 0,
+    [doc, cautionClauses, viewedClauses],
+  );
+
+  // ---- "Have you actually read it?" dwell timer ---------------------------
+  // Counts seconds only while this screen is focused. Cumulative, so popping
+  // into a clause and coming back keeps the credit earned so far.
+  const [secondsRead, setSecondsRead] = useState(0);
+  const hasRead = secondsRead >= READ_SECONDS;
+
+  useFocusEffect(
+    useCallback(() => {
+      const id = setInterval(() => setSecondsRead((s) => s + 1), 1000);
+      return () => clearInterval(id);
+    }, []),
+  );
+
+  // Reading the risk overview IS the first step of the Review phase, so tick it
+  // once the threshold is met. The live bar at the top reflects it immediately.
+  useEffect(() => {
+    if (hasRead) completeJourneyStep('review_summary');
+  }, [hasRead, completeJourneyStep]);
+
+  // Coverage tracking — the "read every flagged clause" steps only auto-tick
+  // once the user has opened each one (see clauseDetail dwell). Steps with no
+  // flagged clauses are left alone; they stay manually tickable in the
+  // checklist. `review_ask_questions` is deliberately NOT wired here: asking
+  // questions is always optional, so it is never required to advance.
+  useEffect(() => {
+    if (riskyClauses.length > 0 && riskyRead === riskyClauses.length) {
+      completeJourneyStep('review_all_risky');
+    }
+  }, [riskyClauses.length, riskyRead, completeJourneyStep]);
+
+  useEffect(() => {
+    if (cautionClauses.length > 0 && cautionRead === cautionClauses.length) {
+      completeJourneyStep('review_caution');
+    }
+  }, [cautionClauses.length, cautionRead, completeJourneyStep]);
+
+  // ---- Toast --------------------------------------------------------------
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const toastOpacity = useRef(new Animated.Value(0)).current;
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const showToast = useCallback(
+    (message: string) => {
+      if (toastTimer.current) clearTimeout(toastTimer.current);
+      setToastMessage(message);
+      Animated.timing(toastOpacity, {
+        toValue: 1,
+        duration: 180,
+        useNativeDriver: true,
+      }).start();
+      toastTimer.current = setTimeout(() => {
+        Animated.timing(toastOpacity, {
+          toValue: 0,
+          duration: 220,
+          useNativeDriver: true,
+        }).start(() => setToastMessage(null));
+      }, 2400);
+    },
+    [toastOpacity],
+  );
+
+  useEffect(
+    () => () => {
+      if (toastTimer.current) clearTimeout(toastTimer.current);
+    },
+    [],
+  );
+
+  // ---- Next → Phase 3 "Prepare Documents" (gated by the read timer) ------
+  const handleNext = () => {
+    if (!hasRead) {
+      showToast('Please read the agreement properly before continuing.');
+      return;
+    }
+    router.push('/documents' as any);
+  };
 
   // ---- Empty state (e.g. opened before a document was selected) ----------
   if (!doc) {
@@ -108,14 +328,16 @@ export default function ResultsScreen() {
         <View style={styles.closeButton} />
       </View>
 
-      {/* ---- Comprehension toggle (pinned) ---- */}
-      <View style={styles.toggleWrap}>
-        <Text style={styles.toggleLabel}>Reading level</Text>
-        <ComprehensionToggle
-          value={comprehensionLevel}
-          onChange={setComprehensionLevel}
-        />
+      {/* ---- R8 live journey bar (pinned — always tells you what's next) ---- */}
+      <View style={styles.journeyWrap}>
+        <JourneyProgressBar />
       </View>
+
+      {/* ---- Current reading level (read-only; change it in Settings) ---- */}
+      <ReadingLevelBadge style={styles.levelWrap} />
+
+      {/* ---- Scan quality badge (shown when backend provides OCR metadata) ---- */}
+      {doc.ocrInfo && <ScanQualityBadge ocrInfo={doc.ocrInfo} />}
 
       <ScrollView
         style={styles.scroll}
@@ -159,39 +381,34 @@ export default function ResultsScreen() {
           </View>
         </View>
 
-        {/* ---- R8 + R9 quick actions ---- */}
-        <View style={styles.quickActionsRow}>
-          <PressableScale
-            style={[styles.quickAction, styles.quickActionChecklist]}
-            onPress={() => router.push('/checklist' as any)}
-            accessibilityRole="button"
-            accessibilityLabel="Open sign-safe process checklist"
-          >
-            <View
-              style={[
-                styles.quickActionIcon,
-                { backgroundColor: '#FFF7ED' },
-              ]}
-            >
-              <Ionicons
-                name="checkbox-outline"
-                size={22}
-                color={Colors.primary}
+        {/* ---- Review coverage (auto-ticks the checklist as clauses are read) ---- */}
+        {(counts.risky > 0 || counts.caution > 0) && (
+          <View style={styles.coverageCard}>
+            <Text style={styles.coverageHeading}>Review coverage</Text>
+            <Text style={styles.coverageSub}>
+              Open each flagged clause to tick it off in your journey.
+            </Text>
+            {counts.risky > 0 && (
+              <CoverageRow
+                label="Risky"
+                read={riskyRead}
+                total={counts.risky}
+                color={RISK_META.risky.color}
               />
-            </View>
-            <View style={styles.quickActionTextWrap}>
-              <Text style={styles.quickActionTitle}>Sign-Safe Checklist</Text>
-              <Text style={styles.quickActionSubtitle}>
-                Scan → Review → Sign → Move-in
-              </Text>
-            </View>
-            <Ionicons
-              name="chevron-forward"
-              size={18}
-              color={Colors.textLight}
-            />
-          </PressableScale>
+            )}
+            {counts.caution > 0 && (
+              <CoverageRow
+                label="Caution"
+                read={cautionRead}
+                total={counts.caution}
+                color={RISK_META.caution.color}
+              />
+            )}
+          </View>
+        )}
 
+        {/* ---- R9 quick action (checklist now lives in the pinned bar above) ---- */}
+        <View style={styles.quickActionsRow}>
           <PressableScale
             style={[styles.quickAction, styles.quickActionChat]}
             onPress={() => router.push('/chat' as any)}
@@ -206,7 +423,7 @@ export default function ResultsScreen() {
             >
               <Ionicons
                 name="chatbubble-ellipses-outline"
-                size={22}
+                size={18}
                 color="#047857"
               />
             </View>
@@ -249,6 +466,44 @@ export default function ResultsScreen() {
           </Text>
         </View>
       </ScrollView>
+
+      {/* ---- Footer: Next → Prepare Documents (gated by the read timer) ---- */}
+      <View
+        style={[styles.footer, { paddingBottom: insets.bottom + Spacing.sm }]}
+      >
+        <PressableScale
+          style={[styles.nextButton, !hasRead && styles.nextButtonLocked]}
+          onPress={handleNext}
+          accessibilityRole="button"
+          accessibilityLabel={
+            hasRead ? 'Next' : 'Next — locked until you finish reading'
+          }
+        >
+          <Ionicons
+            name={hasRead ? 'arrow-forward' : 'lock-closed'}
+            size={18}
+            color={hasRead ? '#FFFFFF' : Colors.textSecondary}
+          />
+          <Text
+            style={[
+              styles.nextButtonText,
+              !hasRead && styles.nextButtonTextLocked,
+            ]}
+          >
+            Next
+          </Text>
+        </PressableScale>
+
+        {toastMessage && (
+          <Animated.View
+            pointerEvents="none"
+            style={[styles.toast, { opacity: toastOpacity }]}
+          >
+            <Ionicons name="alert-circle" size={16} color="#FFFFFF" />
+            <Text style={styles.toastText}>{toastMessage}</Text>
+          </Animated.View>
+        )}
+      </View>
     </View>
   );
 }
@@ -289,18 +544,16 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
 
-  // Toggle
-  toggleWrap: {
+  // R8 live journey bar
+  journeyWrap: {
     paddingHorizontal: Spacing.md,
     paddingBottom: Spacing.sm,
   },
-  toggleLabel: {
-    fontSize: FontSize.xs,
-    fontWeight: '700',
-    letterSpacing: 0.4,
-    textTransform: 'uppercase',
-    color: Colors.textSecondary,
-    marginBottom: 6,
+
+  // Reading level (read-only)
+  levelWrap: {
+    marginHorizontal: Spacing.md,
+    marginBottom: Spacing.sm,
   },
 
   // Scroll
@@ -310,7 +563,7 @@ const styles = StyleSheet.create({
   scrollContent: {
     padding: Spacing.md,
     paddingTop: Spacing.sm,
-    paddingBottom: Spacing.xxl,
+    paddingBottom: Spacing.md,
   },
 
   // Banner
@@ -370,14 +623,70 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
 
-  // R8 + R9 quick action row
-  quickActionsRow: {
+  // Review coverage card
+  coverageCard: {
+    backgroundColor: Colors.card,
+    borderRadius: BorderRadius.lg,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    padding: Spacing.md,
+    marginBottom: Spacing.lg,
+    ...Shadows.card,
+  },
+  coverageHeading: {
+    fontSize: FontSize.sm,
+    fontWeight: '700',
+    color: Colors.text,
+  },
+  coverageSub: {
+    fontSize: FontSize.xs,
+    color: Colors.textSecondary,
+    marginTop: 2,
+    marginBottom: Spacing.md,
+    lineHeight: 16,
+  },
+  coverageRow: {
+    marginBottom: Spacing.sm,
+  },
+  coverageRowHead: {
     flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    marginBottom: 6,
+  },
+  coverageDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+  },
+  coverageLabel: {
+    fontSize: FontSize.sm,
+    fontWeight: '600',
+    color: Colors.text,
+  },
+  coverageCount: {
+    flex: 1,
+    fontSize: FontSize.xs,
+    color: Colors.textSecondary,
+    textAlign: 'right',
+  },
+  coverageTrack: {
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: Colors.divider,
+    overflow: 'hidden',
+  },
+  coverageFill: {
+    height: 6,
+    borderRadius: 3,
+  },
+
+  // R8 + R9 quick action row (stacked full-width so the cards stay compact)
+  quickActionsRow: {
     gap: Spacing.sm,
     marginBottom: Spacing.lg,
   },
   quickAction: {
-    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.sm,
@@ -385,21 +694,18 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.lg,
     borderWidth: 1,
     borderColor: Colors.border,
-    padding: Spacing.md,
+    paddingVertical: Spacing.sm,
+    paddingHorizontal: Spacing.md,
     ...Shadows.card,
-  },
-  quickActionChecklist: {
-    borderLeftWidth: 3,
-    borderLeftColor: Colors.primary,
   },
   quickActionChat: {
     borderLeftWidth: 3,
     borderLeftColor: '#047857',
   },
   quickActionIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
+    width: 32,
+    height: 32,
+    borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -408,15 +714,15 @@ const styles = StyleSheet.create({
   },
   quickActionTitle: {
     fontSize: FontSize.sm,
-    fontWeight: '700',
+    fontWeight: '600',
     color: Colors.text,
-    lineHeight: 18,
+    lineHeight: 16,
   },
   quickActionSubtitle: {
     fontSize: FontSize.xs,
     color: Colors.textSecondary,
-    marginTop: 2,
-    lineHeight: 16,
+    marginTop: 1,
+    lineHeight: 14,
   },
 
   // Section title
@@ -477,5 +783,60 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: FontSize.md,
     fontWeight: '600',
+  },
+
+  // Footer + Next button
+  footer: {
+    paddingHorizontal: Spacing.md,
+    paddingTop: Spacing.sm,
+    borderTopWidth: 1,
+    borderTopColor: Colors.border,
+    backgroundColor: Colors.background,
+  },
+  nextButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.sm,
+    backgroundColor: Colors.primary,
+    borderRadius: BorderRadius.md,
+    paddingVertical: Spacing.md,
+  },
+  nextButtonLocked: {
+    backgroundColor: Colors.surface,
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+  nextButtonText: {
+    fontSize: FontSize.md,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  nextButtonTextLocked: {
+    color: Colors.textSecondary,
+  },
+
+  // Toast (floats just above the footer)
+  toast: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: '100%',
+    marginBottom: Spacing.sm,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    backgroundColor: Colors.text,
+    borderRadius: BorderRadius.md,
+    paddingVertical: Spacing.sm + 2,
+    paddingHorizontal: Spacing.md,
+    ...Shadows.raised,
+  },
+  toastText: {
+    flex: 1,
+    fontSize: FontSize.sm,
+    fontWeight: '600',
+    color: '#FFFFFF',
+    lineHeight: 18,
   },
 });

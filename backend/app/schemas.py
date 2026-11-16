@@ -19,9 +19,11 @@ from pydantic import BaseModel, Field
 # ---- enums (kept identical to the labels in the dataset prompt template, Section 9.2) ----
 
 ClauseType = Literal[
-    "rent_payment", "security_deposit", "termination", "maintenance", "penalty",
-    "utilities", "subletting", "notice_period", "inspection", "alterations",
-    "taxes", "dispute_resolution", "other",
+    "rent_payment", "security_deposit", "termination", "maintenance",
+    "penalty_and_damages", "utilities", "subletting_and_assignment",
+    "notice_period", "inspection", "alterations_and_fixtures",
+    "taxes_and_charges", "dispute_resolution", "lease_term",
+    "permitted_use_and_occupancy", "renewal_option", "other",
 ]
 RiskLevel = Literal["safe", "caution", "risky"]
 SegmentKind = Literal["preamble", "clause", "closing"]
