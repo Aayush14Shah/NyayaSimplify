@@ -41,6 +41,7 @@ import {
 } from '@/constants/stampDutyRules';
 import { estimateGujaratStampDuty, groupRupees } from '@/utils/stampDuty';
 import { useAppContext } from '@/contexts/AppContext';
+import { useTranslation } from '@/i18n';
 
 /** Which required tracker items gate each Phase-3 step. Module-level so the
  *  roll-up effect never depends on changing state (avoids an update loop). */
@@ -60,6 +61,7 @@ const PROPERTY_KINDS: { key: PropertyKind; label: string }[] = [
 export default function DocumentsScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { t } = useTranslation();
   const {
     journeyChecklist,
     completeJourneyStep,
@@ -107,7 +109,9 @@ export default function DocumentsScreen() {
     () =>
       DOCUMENT_STEP_IDS.map((stepId) => ({
         stepId,
-        title: journeyChecklist.find((s) => s.id === stepId)?.title ?? 'Prepare',
+        title:
+          journeyChecklist.find((s) => s.id === stepId)?.title ??
+          'checklist.stepFallback',
         items: DOCUMENT_ITEMS.filter((i) => i.stepId === stepId),
       })),
     [journeyChecklist],
@@ -448,7 +452,7 @@ export default function DocumentsScreen() {
                     color={complete ? '#FFFFFF' : Colors.primary}
                   />
                 </View>
-                <Text style={styles.stepTitle}>{group.title}</Text>
+                <Text style={styles.stepTitle}>{t(group.title)}</Text>
                 <Text
                   style={[
                     styles.stepCounter,
@@ -519,6 +523,21 @@ export default function DocumentsScreen() {
           </Text>
         </View>
       </ScrollView>
+
+      {/* ---- Footer: Next → Phase 4 "Register & Verify" ---- */}
+      <View
+        style={[styles.footer, { paddingBottom: insets.bottom + Spacing.sm }]}
+      >
+        <PressableScale
+          style={styles.nextButton}
+          onPress={() => router.push('/register')}
+          accessibilityRole="button"
+          accessibilityLabel="Next — go to Register and Verify"
+        >
+          <Ionicons name="arrow-forward" size={18} color="#FFFFFF" />
+          <Text style={styles.nextButtonText}>Next</Text>
+        </PressableScale>
+      </View>
     </View>
   );
 }
@@ -974,5 +993,28 @@ const styles = StyleSheet.create({
     fontSize: FontSize.xs,
     lineHeight: 18,
     color: Colors.textSecondary,
+  },
+
+  // Footer + Next button
+  footer: {
+    paddingHorizontal: Spacing.md,
+    paddingTop: Spacing.sm,
+    borderTopWidth: 1,
+    borderTopColor: Colors.border,
+    backgroundColor: Colors.background,
+  },
+  nextButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.sm,
+    backgroundColor: Colors.primary,
+    borderRadius: BorderRadius.md,
+    paddingVertical: Spacing.md,
+  },
+  nextButtonText: {
+    fontSize: FontSize.md,
+    fontWeight: '700',
+    color: '#FFFFFF',
   },
 });
