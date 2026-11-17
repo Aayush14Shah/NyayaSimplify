@@ -8,7 +8,9 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
-    "lint": "expo lint"
+    "lint": "expo lint",
+    "i18n:sync": "node scripts/i18n-sync.mjs",
+    "i18n:review": "node scripts/i18n-review-sheet.mjs"
   },
   "dependencies": {
     "@expo/vector-icons": "^15.0.3",

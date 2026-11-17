@@ -57,10 +57,12 @@ import {
   registrationVerdict,
 } from '@/constants/registerRules';
 import { useAppContext } from '@/contexts/AppContext';
+import { useTranslation } from '@/i18n';
 
 export default function RegisterScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { t } = useTranslation();
   const {
     journeyChecklist,
     completeJourneyStep,
@@ -149,7 +151,9 @@ export default function RegisterScreen() {
     () =>
       REGISTER_STEP_IDS.map((stepId) => ({
         stepId,
-        title: journeyChecklist.find((s) => s.id === stepId)?.title ?? 'Verify',
+        title:
+          journeyChecklist.find((s) => s.id === stepId)?.title ??
+          'checklist.stepFallback',
         items: REGISTER_ITEMS.filter(
           (i) => i.stepId === stepId && (!i.onlyIfMandatory || needsRegistration),
         ),
@@ -327,7 +331,7 @@ export default function RegisterScreen() {
                     {index + 1}
                   </Text>
                 </View>
-                <Text style={styles.stepTitle}>{group.title}</Text>
+                <Text style={styles.stepTitle}>{t(group.title)}</Text>
                 {group.items.length > 0 ? (
                   <Text
                     style={[

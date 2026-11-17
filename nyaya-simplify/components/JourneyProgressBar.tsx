@@ -49,7 +49,9 @@ export function JourneyProgressBar({
 
   const nextLabel = allDone
     ? t('journey.allDone')
-    : nextStep?.title ?? t('journey.startPrompt');
+    : nextStep
+      ? t(nextStep.title)
+      : t('journey.startPrompt');
 
   const openChecklist = () => router.push('/checklist' as any);
 
@@ -108,7 +110,7 @@ export function JourneyProgressBar({
               color={Colors.primary}
             />
             <Text style={styles.heroNextText} numberOfLines={1}>
-              {t('journey.next', { title: nextStep.title })}
+              {t('journey.next', { title: t(nextStep.title) })}
             </Text>
             <Ionicons
               name="chevron-forward"
