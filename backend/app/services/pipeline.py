@@ -126,10 +126,34 @@ def run_pipeline(doc_id: str, data: bytes, store: DocumentStore) -> None:
                 # Conditioned on A5's clause_type and A6's risk_level, which were just set above -
                 # see risk_explainer.py's module docstring for why (post-hoc rationalization of
                 # whatever label A5/A6 already produced, not independent reasoning).
+                #
+                # "risky" clauses are excluded from generation: the training set only has 24-28
+                # risky rows, and inspecting the held-out test predictions showed the generator
+                # collapsing risk_reason/consequence into near-identical text and sometimes losing
+                # the risk framing entirely (e.g. calling a risky clause "a standard rule") - see
+                # the chat discussion / ml/a7b_risk_explainer's CV+test breakdown. Safe/caution
+                # have 10x+ more training rows and held up on manual inspection.
                 clause_types = [c.clause_type or "other" for c in operative]
-                explanations = risk_explainer.explain_texts(normalised_risk, clause_types, risk_levels)
-                for c, e in zip(operative, explanations):
-                    c.risk_reason, c.consequence = e["risk_reason"], e["consequence"]
+                gen_idx = [i for i, lvl in enumerate(risk_levels) if lvl != "risky"]
+                if gen_idx:
+                    gen_clauses = [operative[i] for i in gen_idx]
+                    gen_types = [clause_types[i] for i in gen_idx]
+                    gen_levels = [risk_levels[i] for i in gen_idx]
+                    gen_texts = [normalised_risk[i] for i in gen_idx]
+                    explanations = risk_explainer.explain_texts(gen_texts, gen_types, gen_levels)
+                    for c, e in zip(gen_clauses, explanations):
+                        c.risk_reason, c.consequence = e["risk_reason"], e["consequence"]
+                for i, c in enumerate(operative):
+                    if risk_levels[i] == "risky":
+                        c.risk_reason = (
+                            "This clause was flagged as high risk. The automatic explanation "
+                            "generator isn't reliable yet for high-risk clauses, so please read "
+                            "the original clause text below carefully."
+                        )
+                        c.consequence = (
+                            "Consequence details aren't generated automatically for high-risk "
+                            "clauses yet - review the clause text directly or ask a legal professional."
+                        )
             else:
                 # A6 only predicts risk_level (see risk_classifier.py docstring); risk_reason/consequence
                 # free text is not generated yet. Say so honestly instead of showing stubs.assess_risk's
