@@ -9,20 +9,23 @@ export type ComprehensionLevel = 'teen' | 'adult' | 'senior';
 /** Risk classification for a clause */
 export type RiskLevel = 'safe' | 'caution' | 'risky';
 
-/** Clause categories used by the clause classifier */
+/** Clause categories used by the clause classifier (must match backend/app/schemas.py ClauseType) */
 export type ClauseType =
   | 'rent_payment'
   | 'security_deposit'
   | 'termination'
   | 'maintenance'
-  | 'penalty'
+  | 'penalty_and_damages'
   | 'utilities'
-  | 'subletting'
+  | 'subletting_and_assignment'
   | 'notice_period'
   | 'inspection'
-  | 'alterations'
-  | 'taxes'
+  | 'alterations_and_fixtures'
+  | 'taxes_and_charges'
   | 'dispute_resolution'
+  | 'lease_term'
+  | 'permitted_use_and_occupancy'
+  | 'renewal_option'
   | 'other';
 
 /** A single clause with all model outputs */
@@ -48,6 +51,18 @@ export interface ChecklistItem {
   completed: boolean;
 }
 
+/** OCR metadata returned by the backend with every processed document */
+export interface OcrInfo {
+  /** How text was extracted */
+  method: 'ocr' | 'pdf_text' | 'mixed';
+  /** Tesseract confidence 0–100; null for digital PDFs (no OCR needed) */
+  confidence: number | null;
+  /** Tesseract lang string, e.g. "eng" */
+  lang: string;
+  /** Number of pages processed */
+  page_count?: number;
+}
+
 /** A processed document — the main data object in the app */
 export interface Document {
   id: string;
@@ -60,6 +75,8 @@ export interface Document {
     duration?: number;
     state?: string;
   };
+  /** OCR quality metadata — present when backend processed the document */
+  ocrInfo?: OcrInfo;
 }
 
 // ---------------------------------------------------------------------------
@@ -86,6 +103,8 @@ export interface ProcessingResult {
     duration?: number;
     state?: string;
   };
+  /** OCR quality metadata forwarded from the backend response */
+  ocrInfo?: OcrInfo;
 }
 
 export interface ChatRequest {

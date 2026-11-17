@@ -37,17 +37,44 @@ _STYLES: Dict[str, re.Pattern] = {
     "bracket": re.compile(r"^\s*\[\s?(\d{1,2})\s?\]1?\s*"),               # "[7]" or OCR-mangled "[7]1"
     "brace": re.compile(r"^\s*\{\s?(\d{1,2})\s?\}\s*"),                   # "{7}" (OCR misread of "[7]")
     "bracket_half": re.compile(r"^\s*(\d{1,2})\s?\]\s*"),                   # "7]" (lost opening bracket)
+    # Tesseract very commonly misreads a standalone "1" as a capital "I" or lowercase "l" (seen on
+    # real noisy/rotated phone photos: "1." -> "I."). This can only ever mean clause number 1 - the
+    # captured group is unused, see _FIXED_NUMBER below - so it can't be confused with any other number.
+    "one_ocr": re.compile(r"^\s*([Il])\s?[.)](?!\d)\s*"),
 }
+# Styles whose marker can't be parsed as its own captured digit - the clause number is fixed regardless
+# of what matched (e.g. "I."/"l." only ever means clause 1).
+_FIXED_NUMBER: Dict[str, int] = {"one_ocr": 1}
 # Tie-break order when multiple styles match the SAME line (dot/keyword/paren are the cleanest signals;
-# the bracket variants are OCR-recovery patterns, tried only if nothing cleaner matched that line).
-_STYLE_PRIORITY = ["dot", "keyword", "paren", "bracket", "brace", "bracket_half"]
+# the bracket variants are OCR-recovery patterns, tried only if nothing cleaner matched that line;
+# one_ocr is tried last since a single misread letter is the weakest signal).
+_STYLE_PRIORITY = ["dot", "keyword", "paren", "bracket", "brace", "bracket_half", "one_ocr"]
 
 _PAGE_NOISE = re.compile(
     r"^\s*(?:[-–—]\s*\d{1,3}\s*[-–—]|page\s+\d{1,3}(?:\s*(?:of|/)\s*\d{1,3})?|\d{1,3}\s*(?:of|/)\s*\d{1,3})\s*$",
     re.I,
 )
-_CLOSING = re.compile(r"^\s*(?:in\s+witness\s+whereof|witnesses?\s*[:.]?\s*$)", re.I)
-_THAT_START = re.compile(r"^\s*That\s+\S", re.I)
+_CLOSING = re.compile(
+    r"^\s*.{0,10}?(?:in\s+witness\s+[\W_]*where\s*of|witnesses?\s*[:.]?\s*$|fixtures\s+at\b|attested\s+by\s+me)",
+    re.I,
+)
+# Robust "That ..." / operative clause start pattern:
+# Indian rental agreements frequently begin clauses with "That the Licensee shall...", "That the said premises...",
+# or "The Licensee shall...", but OCR from phone scans or screenshot-based PDFs corrupts margins and characters:
+# e.g. "‘. That", "5, That", "| “he, Thal the", "Toy That", "a The Licensee stall", "46. Licensor shall".
+# This pattern accommodates up to 12 chars of leading OCR noise/numbers and handles common OCR substitutions.
+_THAT_START = re.compile(
+    r"^\s*.{0,12}?"
+    r"(?:"
+    r"(?:\bThat\b|\bThal\b)\s+(?:the|said|Orginal|Original|Licensee|Licensor|by|leave)\b|"
+    r"\bThat(?:the|he)\b|"  # OCR drops the space: "Thatthe Original agreement..." / "Thathe said premises..."
+    r"\b(?:The\s+)?License[ec]\s+s[ht]all\b|"
+    r"\b(?:The\s+)?Licens[ao]r\s+s[ht]all\b|"
+    r"\b(?:If|It|tt)\s+(?:however|threugh|through|being\s+the\s+express)\b|"
+    r"\d{1,2}[:.]\s*(?:Tha\.|That|The|Licensee|Licensor)\b"
+    r")",
+    re.I,
+)
 
 
 @dataclass
@@ -118,19 +145,29 @@ def _join(lines: List[str]) -> str:
 def _candidates(lines: List[str], style: str) -> List[Tuple[int, int, int]]:
     """(line_index, number, marker_end_col) for every line that *looks* like a clause start."""
     pat = _STYLES[style]
+    fixed = _FIXED_NUMBER.get(style)
     res = []
     for i, ln in enumerate(lines):
         m = pat.match(ln)
         if m:
-            res.append((i, int(m.group(1)), m.end()))
+            res.append((i, fixed if fixed is not None else int(m.group(1)), m.end()))
     return res
 
 
 def _longest_valid_chain(cands: List[Tuple[int, int, int]]) -> Tuple[List[Tuple[int, int, int]], int]:
-    """Keep only candidates that continue a running 1,2,3.. sequence (tolerating up to 2 OCR-missed numbers)."""
+    """Keep only candidates that continue a running 1,2,3.. sequence (tolerating up to 2 OCR-missed numbers).
+
+    Tries three starting points:
+      * 1 and 2  — normal case (whole document scanned, OCR may have lost marker 1)
+      * first candidate's own number — handles multi-page agreements where only page 2+ is in the photo (e.g. visible clauses are 5,6,7,8 because page 1 is missing).
+    """
     best: List[Tuple[int, int, int]] = []
     best_gaps = 0
-    for first in (1, 2):  # allow OCR to have lost the very first marker
+    # Build the set of starting points to try; deduplicate while preserving order.
+    start_points = [1, 2]
+    if cands and cands[0][1] not in start_points:
+        start_points.append(cands[0][1])
+    for first in start_points:
         chain, expected, gaps = [], first, 0
         for cand in cands:
             n = cand[1]
@@ -153,7 +190,8 @@ def _merged_candidates(lines: List[str]) -> List[Tuple[int, int, int]]:
         for style in _STYLE_PRIORITY:
             m = _STYLES[style].match(ln)
             if m:
-                out.append((i, int(m.group(1)), m.end()))
+                fixed = _FIXED_NUMBER.get(style)
+                out.append((i, fixed if fixed is not None else int(m.group(1)), m.end()))
                 break
     return out
 
@@ -177,12 +215,28 @@ def _segment_numbered(lines: List[str], warnings: List[str]) -> Optional[List[Se
     if len(pre) >= MIN_SEGMENT_CHARS:
         segs.append(Segment("preamble", None, pre))
 
+    recovered = 0
     for k, (idx, num, col) in enumerate(best_chain):
         end = best_chain[k + 1][0] if k + 1 < len(best_chain) else len(lines)
-        body = [lines[idx][col:]] + lines[idx + 1:end]
-        text = _join(body)
-        if len(text) >= MIN_SEGMENT_CHARS:
-            segs.append(Segment("clause", str(num), text))
+        # Recover additional clause starts inside this gap whose number marker OCR destroyed so
+        # completely it never became a chain candidate at all (e.g. "2." -> unrecognisable junk),
+        # but whose clause-opening language survived - see _THAT_START. A nested sub-list inside a
+        # clause's own body ("1. Electricity... 2. Water...") does NOT match _THAT_START's
+        # clause-opening phrasing, so it stays merged into the parent clause as before.
+        inner = [i for i in range(idx + 1, end) if _THAT_START.search(lines[i])]
+        bounds = [idx] + inner
+        for j, bidx in enumerate(bounds):
+            bend = bounds[j + 1] if j + 1 < len(bounds) else end
+            body = [lines[bidx][col:] if j == 0 else lines[bidx]] + lines[bidx + 1:bend]
+            text = _join(body)
+            if len(text) >= MIN_SEGMENT_CHARS:
+                segs.append(Segment("clause", str(num) if j == 0 else None, text))
+                recovered += j > 0
+    if recovered:
+        warnings.append(
+            f"{recovered} additional clause boundary/boundaries were recovered from clause-opening "
+            "language rather than a number (OCR lost those markers entirely); their clause numbers are unknown."
+        )
     return segs
 
 
@@ -202,7 +256,7 @@ def _split_at(lines: List[str], starts: List[int]) -> List[Segment]:
 
 
 def _segment_that(lines: List[str]) -> Optional[List[Segment]]:
-    starts = [i for i, ln in enumerate(lines) if _THAT_START.match(ln)]
+    starts = [i for i, ln in enumerate(lines) if _THAT_START.search(ln)]
     return _split_at(lines, starts) if len(starts) >= MIN_NUMBERED_CLAUSES else None
 
 
@@ -238,7 +292,7 @@ def segment_pages(pages: List[str]) -> SegmentationResult:
     # closing / signature block is cut off first so it never gets glued to the last real clause
     closing_seg: Optional[Segment] = None
     for i, ln in enumerate(lines):
-        if i >= len(lines) * 0.5 and _CLOSING.match(ln):
+        if i >= len(lines) * 0.4 and _CLOSING.search(ln):
             tail = _join(lines[i:])
             if len(tail) >= MIN_SEGMENT_CHARS:
                 closing_seg = Segment("closing", None, tail)

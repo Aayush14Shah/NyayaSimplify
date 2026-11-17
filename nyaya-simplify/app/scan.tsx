@@ -154,7 +154,11 @@ export default function ScanScreen() {
 
     setIsSubmitting(true);
     try {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      if (Platform.OS === 'ios') {
+        await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      } else if (Platform.OS === 'android') {
+        await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      }
       const request =
         captured.type === 'image'
           ? { image: captured.uri }

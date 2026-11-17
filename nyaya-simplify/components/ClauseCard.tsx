@@ -8,6 +8,7 @@ import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 
+import { AiGeneratedTag } from '@/components/AiGeneratedTag';
 import { PressableScale } from '@/components/PressableScale';
 import { RiskBadge } from '@/components/RiskBadge';
 import {
@@ -126,6 +127,8 @@ export function ClauseCard({ clause, level, index }: ClauseCardProps) {
         {expanded && (
           <View style={styles.detail}>
             <View style={styles.divider} />
+
+            <AiGeneratedTag />
 
             <Text style={styles.detailTitle}>Why we flagged it</Text>
             <Text style={styles.detailBody}>{clause.riskReason}</Text>

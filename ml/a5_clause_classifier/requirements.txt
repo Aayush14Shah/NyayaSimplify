@@ -1,0 +1,11 @@
+# Core data & numerics (a5_baseline.py, a5_train.py)
+numpy>=1.26
+pandas>=2.0
+scipy>=1.11                   # sparse matrix hstack in a5_baseline.py
+scikit-learn>=1.3             # TF-IDF, LogisticRegression, and evaluation metrics
+
+# DistilBERT fine-tuning (a5_train.py)
+torch>=2.2
+transformers>=4.40
+safetensors>=0.4              # loading/saving model.safetensors weights
+

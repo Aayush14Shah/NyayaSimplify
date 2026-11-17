@@ -194,6 +194,7 @@ export default function ProcessingScreen() {
       clauses: result.clauses,
       checklist: result.checklist,
       extractedInfo: result.extractedInfo,
+      ocrInfo: result.ocrInfo,
     };
     setCurrentDocument(doc);
     // R8 — the scan/upload has genuinely finished, so advance the global

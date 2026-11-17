@@ -9,6 +9,10 @@ Design notes
     Only pages with no usable text layer (scans) are rasterised and sent to Tesseract.
   * Preprocessing is optional and switchable (settings.ocr_preprocess) because on clean, well-lit
     photos Tesseract's own binarisation can beat ours. Measure both on your real samples.
+    Default is "auto": run both and keep whichever Tesseract itself scores higher confidence -
+    cheap (OCR runs once per document, not per clause) and can never score worse than picking one
+    fixed strategy blindly. Confirmed worth it on a real stamped/notarised scan where our adaptive
+    threshold + deskew scored 10-25 confidence points WORSE than the raw image on every page.
   * Tesseract is called ONCE per page via image_to_data, so we get text *and* word confidences.
 """
 from __future__ import annotations
@@ -138,6 +142,30 @@ def _ocr_array(img: np.ndarray, lang: str) -> Tuple[str, Optional[float]]:
     return "\n".join(out), mean_conf
 
 
+def _ocr_best(img: np.ndarray, lang: str) -> Tuple[str, Optional[float]]:
+    """Run OCR on both the preprocessed and raw image, keep whichever scores higher confidence.
+    A None confidence (Tesseract found no text at all) loses to any real score."""
+    text_pre, conf_pre = _ocr_array(preprocess(img), lang)
+    text_raw, conf_raw = _ocr_array(img, lang)
+    if conf_raw is not None and (conf_pre is None or conf_raw > conf_pre):
+        return text_raw, conf_raw
+    return text_pre, conf_pre
+
+
+def _ocr_page(img: np.ndarray, lang: str, preprocess_img: Optional[bool]) -> Tuple[str, Optional[float]]:
+    """preprocess_img=True/False forces that mode (dev A/B testing); None defers to
+    settings.ocr_preprocess ("auto" tries both and keeps the higher-confidence result)."""
+    if preprocess_img is True:
+        return _ocr_array(preprocess(img), lang)
+    if preprocess_img is False:
+        return _ocr_array(img, lang)
+    if settings.ocr_preprocess == "on":
+        return _ocr_array(preprocess(img), lang)
+    if settings.ocr_preprocess == "off":
+        return _ocr_array(img, lang)
+    return _ocr_best(img, lang)
+
+
 def _decode_image(data: bytes) -> np.ndarray:
     # cv2.imdecode honours EXIF orientation, so sideways phone photos come out upright.
     img = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)
@@ -148,15 +176,14 @@ def _decode_image(data: bytes) -> np.ndarray:
 
 def ocr_image_bytes(data: bytes, lang: Optional[str] = None, preprocess_img: Optional[bool] = None) -> OCRResult:
     lang = lang or settings.tesseract_lang
-    do_pre = settings.ocr_preprocess if preprocess_img is None else preprocess_img
     img = _decode_image(data)
-    text, conf = _ocr_array(preprocess(img) if do_pre else img, lang)
+    text, conf = _ocr_page(img, lang, preprocess_img)
     return OCRResult(pages=[text], confidence=conf, method="ocr", lang=lang)
 
 
 # --------------------------------------------------------------------------- pdf
 
-def _extract_pdf(data: bytes, lang: str, do_pre: bool) -> OCRResult:
+def _extract_pdf(data: bytes, lang: str, preprocess_img: Optional[bool]) -> OCRResult:
     try:
         doc = fitz.open(stream=data, filetype="pdf")
     except Exception as e:
@@ -178,7 +205,7 @@ def _extract_pdf(data: bytes, lang: str, do_pre: bool) -> OCRResult:
         pix = page.get_pixmap(dpi=settings.pdf_render_dpi, alpha=False)
         img = np.frombuffer(pix.samples, dtype=np.uint8).reshape(pix.height, pix.width, pix.n)
         img = cv2.cvtColor(img, cv2.COLOR_RGB2BGR) if pix.n == 3 else cv2.cvtColor(img, cv2.COLOR_GRAY2BGR)
-        t, c = _ocr_array(preprocess(img) if do_pre else img, lang)
+        t, c = _ocr_page(img, lang, preprocess_img)
         pages.append(t)
         used_ocr = True
         if c is not None:
@@ -194,7 +221,6 @@ def _extract_pdf(data: bytes, lang: str, do_pre: bool) -> OCRResult:
 def extract_text(data: bytes, lang: Optional[str] = None, preprocess_img: Optional[bool] = None) -> OCRResult:
     """Detect PDF vs image by magic bytes (never trust the filename / content-type from a phone)."""
     lang = lang or settings.tesseract_lang
-    do_pre = settings.ocr_preprocess if preprocess_img is None else preprocess_img
     if data[:5] == b"%PDF-":
-        return _extract_pdf(data, lang, do_pre)
-    return ocr_image_bytes(data, lang, do_pre)
+        return _extract_pdf(data, lang, preprocess_img)
+    return ocr_image_bytes(data, lang, preprocess_img)

@@ -13,6 +13,7 @@ import type {
   ChatRequest,
   ChatResponse,
   Clause,
+  OcrInfo,
 } from '@/types';
 import { apiClient, API_BASE_URL } from './apiClient';
 import { mockDocuments } from '@/mock/mockData';
@@ -47,11 +48,26 @@ interface ApiDocumentState {
       notice_period_days: number | null;
       duration_months: number | null;
     };
+    ocr: {
+      method: 'ocr' | 'pdf_text' | 'mixed';
+      confidence: number | null;
+      lang: string;
+      page_count?: number;
+    } | null;
   } | null;
 }
 
 /** backend (snake_case) -> app's existing ProcessingResult (camelCase). The only
  * place that needs to know the backend's field names. */
+
+/** Strip the [STUB] sentinel the backend returns while A7 (simplifier) is not yet trained.
+ *  Returns null so the caller can fall back to the original clause text. */
+function stripStub(value: string | null): string | null {
+  if (!value) return null;
+  if (value.startsWith('[STUB]')) return null;
+  return value;
+}
+
 function mapResult(state: ApiDocumentState): ProcessingResult {
   const r = state.result!;
   const clauses: Clause[] = r.clauses
@@ -60,15 +76,28 @@ function mapResult(state: ApiDocumentState): ProcessingResult {
       id: c.clause_id,
       original: c.original_clause,
       simplified: {
-        teen: c.level_teen ?? c.original_clause,
-        adult: c.level_adult ?? c.original_clause,
-        senior: c.level_senior ?? c.original_clause,
+        // Fall back to original clause text when A7 hasn't produced real output yet.
+        // stripStub turns "[STUB] ..." -> null so the ?? original_clause kicks in.
+        teen: stripStub(c.level_teen) ?? c.original_clause,
+        adult: stripStub(c.level_adult) ?? c.original_clause,
+        senior: stripStub(c.level_senior) ?? c.original_clause,
       },
       clauseType: (c.clause_type ?? 'other') as Clause['clauseType'],
       riskLevel: (c.risk_level ?? 'caution') as Clause['riskLevel'],
-      riskReason: c.risk_reason ?? 'Risk could not be assessed for this clause.',
-      consequence: c.consequence ?? '',
+      riskReason: stripStub(c.risk_reason) ?? 'Risk assessment is not available yet.',
+      consequence: stripStub(c.consequence) ?? '',
     }));
+
+  // Map OCR info from backend (present for image/scan inputs; null for digital PDFs)
+  const ocrInfo: OcrInfo | undefined = r.ocr
+    ? {
+        method: r.ocr.method,
+        confidence: r.ocr.confidence,
+        lang: r.ocr.lang,
+        page_count: r.ocr.page_count,
+      }
+    : undefined;
+
   return {
     documentId: state.document_id,
     clauses,
@@ -79,6 +108,7 @@ function mapResult(state: ApiDocumentState): ProcessingResult {
       // backend can't know the Indian state - left undefined; Processing screen
       // already falls back to a plain title when this is missing.
     },
+    ocrInfo,
   };
 }
 

@@ -1,3 +1,12 @@
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch
+transformers
+scikit-learn>=1.5             # A6's baseline half of the risk-classifier ensemble (TF-IDF + LogisticRegression)
+scipy>=1.13                   # sparse hstack for the baseline's word+char TF-IDF features
+joblib>=1.4                   # (de)serialises the saved baseline model
+peft>=0.10                    # A7's LoRA adapter on flan-t5-base
+sentencepiece>=0.2            # flan-t5 tokenizer
+
 fastapi>=0.115
 uvicorn[standard]>=0.30
 python-multipart>=0.0.9      # required by FastAPI for file uploads
