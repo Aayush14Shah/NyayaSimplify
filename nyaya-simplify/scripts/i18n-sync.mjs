@@ -134,18 +134,6 @@ const PENDING_REVIEW_KEYS = new Set([
   'checklist.utils_first_month.description',
   'checklist.utils_first_month.tip.0',
   'checklist.utils_first_month.tip.1',
-  'checklist.pro_notary.description',
-  'checklist.pro_notary.tip.0',
-  'checklist.pro_notary.tip.1',
-  'checklist.pro_registrar_map.description',
-  'checklist.pro_registrar_map.tip.0',
-  'checklist.pro_registrar_map.tip.1',
-  'checklist.pro_police_station.description',
-  'checklist.pro_police_station.tip.0',
-  'checklist.pro_police_station.tip.1',
-  'checklist.pro_advocate.description',
-  'checklist.pro_advocate.tip.0',
-  'checklist.pro_advocate.tip.1',
 ]);
 
 // ---------------------------------------------------------------------------

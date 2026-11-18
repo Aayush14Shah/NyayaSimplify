@@ -149,8 +149,6 @@ const en = {
   'checklist.progressHalf': 'Past the halfway mark. Keep going.',
   'checklist.progressStart': 'Start with the top phases and work down.',
   'checklist.proTips': 'Pro tips',
-  'checklist.findOnMap': 'Find on map',
-  'checklist.findOnMapHint': 'Opens near-by places via R11 (Places API)',
   'checklist.stepFallback': 'Step',
   'checklist.phaseCtaDocs': 'Open tracker & stamp-duty estimator',
   'checklist.phaseCtaRegister': 'Open registration & verification guide',
@@ -386,49 +384,6 @@ const en = {
   'checklist.utils_first_month.tip.1':
     'If paying via UPI, add the remark "Rent for [Month] [Year] — [Flat address]" so the payment itself is a clear record.',
 
-  'checklist.pro_notary.title':
-    'Find a nearby notary public (for attestation, affidavits)',
-  'checklist.pro_notary.summary':
-    'Use a registered notary. Anyone with a rubber stamp is not automatically a notary — check their bar council registration.',
-  'checklist.pro_notary.description':
-    'If you need a notary for document attestation, oath affidavits, POA witnessing, or statutory declarations, find one that is: (a) registered with the local Bar Council / District Court, (b) physically located within 2–5 km of your residence (most notaries charge a small travel fee if they come to you), and (c) able to produce their registration certificate on request. Typical fees for standard notarial acts: ₹200–₹500 for affidavit + stamp, ₹300–₹1,000 for agreement attestation depending on complexity. If you are using the R11 Notary Finder map, verify the location is open before visiting — many notaries list chambers they share only on specific days.',
-  'checklist.pro_notary.tip.0':
-    'Always carry original Aadhaar + one secondary ID. Notaries have a legal duty to verify identity and can refuse if you do not.',
-  'checklist.pro_notary.tip.1':
-    'For agreement attestation both parties must sign IN FRONT OF the notary — pre-signed documents are often rejected.',
-
-  'checklist.pro_registrar_map.title':
-    'Locate the correct Sub-Registrar office for the property',
-  'checklist.pro_registrar_map.summary':
-    'Jurisdiction is strictly by property location (not where you live). Visiting the wrong SRO wastes a full day.',
-  'checklist.pro_registrar_map.description':
-    "On the State IGR portal, look up the Sub-Registrar of Assurances (SRO) whose jurisdiction covers the EXACT locality of the rental property — not the tenant's current residence, not the owner's hometown. Carry or save the SRO name, address, working hours (usually 10 am – 5:30 pm, closed Sundays & 2nd/4th Saturdays), and booking portal link. Slot bookings are mandatory in MH, KA, DL, TN, TS and most urban SROs. If using R11 Place Finder, search the exact SRO name rather than a generic \"sub registrar\" keyword — the map API will otherwise return the nearest office to you geographically, which may be the wrong one for this property.",
-  'checklist.pro_registrar_map.tip.0':
-    'Confirm payment methods. Many SROs now only accept online payments via the state treasury portal, not cash at the counter.',
-  'checklist.pro_registrar_map.tip.1':
-    'Arrive 20 minutes before your slot. Biometric queues inside the SRO often run 20–30 minutes behind even with a booking.',
-
-  'checklist.pro_police_station.title':
-    'Find the local Police Station for tenant verification',
-  'checklist.pro_police_station.summary':
-    "The jurisdiction Thana is the one for the rented property, not the tenant's home district.",
-  'checklist.pro_police_station.description':
-    'Locate the police station whose beat covers the exact address of the rented flat. You can confirm jurisdiction on the state police website by entering the pin code and colony name. When visiting, carry: the registered / notarised agreement, Aadhaar of both parties, PAN of both parties, and photos. In cities with online verification (Delhi Police Tenant Verification Portal, MahaSevaSindhu, Seva Sindhu Karnataka) the physical visit may not be required, but a visit is often the fastest way to resolve a "pending" application. Note: for later tenancy disputes (e.g. non-refund of deposit), the same jurisdictional Thana is where you will file a Non-Cognizable Report (NCR) before approaching the Rent Control Court.',
-  'checklist.pro_police_station.tip.0':
-    'Save the SHO / Beat Officer contact number in your phone. Police are genuinely helpful for routine tenant queries if you have paperwork.',
-  'checklist.pro_police_station.tip.1':
-    'Do not confuse a help-desk "Naka point" with the full jurisdictional police station — those desks cannot issue tenant verification acknowledgements.',
-
-  'checklist.pro_advocate.title':
-    'Know when to call a registered advocate',
-  'checklist.pro_advocate.summary':
-    'For a standard 11-month agreement you probably do not need one. Call one only for the 4 situations below.',
-  'checklist.pro_advocate.description':
-    'You should strongly consider consulting a registered advocate (bar council enrolment number is verifiable) if any of the following apply to your situation: (1) the landlord refuses to change ≥ 2 Risky clauses and you still want the flat; (2) the deposit is 6 months or more, or the rent is above ₹50,000/month; (3) the property title is unclear (POA chain, inherited property with multiple legal heirs, partition pending); or (4) you need a formal legal notice drafted for deposit recovery, wrongful eviction, or a breach of agreement by the owner. Consumer / Rent Control forums are cheap to file in, but a correctly-drafted notice from an advocate is usually sufficient to recover money without a court case.',
-  'checklist.pro_advocate.tip.0':
-    'First consultation fees range ₹500–₹3,000 depending on city and seniority. Confirm the fee on the phone before visiting.',
-  'checklist.pro_advocate.tip.1':
-    'The District Court complex always has a list of authorised advocates with separate panels for Rent Act matters — that is a cheaper and more specialised starting place than a random Google listing.',
   // Results → Ask AI entry point
   'results.askAi.title': 'Ask AI',
   'results.askAi.subtitle': 'Ask any question about this agreement',
@@ -478,6 +433,33 @@ const en = {
   'chat.clause.risky': 'Is this clause risky for me?',
   'chat.clause.breach': 'What happens if I break this clause?',
   'chat.clause.negotiate': 'What should I ask the owner to change?',
+  // R10 History (on this phone) + Phase 6 placeholder
+  'common.cancel': 'Cancel',
+  'checklist.phaseComingSoon': 'Coming soon: a one-page summary of your whole rental journey. Notary, Sub-Registrar and police help is in Phase 4 — Register & Verify.',
+  'history.privacyNote': 'Saved only on this phone. Our server forgets your agreement after the analysis.',
+  'history.savingOff': 'Saving is turned off in Settings, so new agreements are not kept.',
+  'history.emptyTitle': 'No saved agreements yet',
+  'history.emptyText': 'Agreements you scan are saved here — on this phone only.',
+  'history.scanButton': 'Scan an agreement',
+  'history.meta': '{date} · {count} clauses',
+  'history.risky': '{count} risky',
+  'history.caution': '{count} to check',
+  'history.count': '{count} saved on this phone',
+  'history.delete': 'Delete',
+  'history.deleteAll': 'Delete all',
+  'history.deleteTitle': 'Delete this agreement?',
+  'history.deleteBody': 'It will be removed from this phone.',
+  'history.deleteAllTitle': 'Delete all saved agreements?',
+  'history.deleteAllBody': 'Every saved analysis will be removed from this phone. This cannot be undone.',
+  'history.openHint': 'Opens the saved analysis. Long-press to delete.',
+  'history.openErrorTitle': 'Could not open',
+  'history.openError': 'This saved agreement could not be read, so it was removed. Please scan it again.',
+  'settings.privacy': 'Privacy & history',
+  'settings.privacySub': 'Our server analyses your agreement and then forgets it. Your history stays on this phone.',
+  'settings.saveHistory': 'Save agreements on this phone',
+  'settings.saveHistoryDesc': 'Reopen past analyses from the History tab. Keeps the latest 20.',
+  'settings.deleteHistory': 'Delete saved agreements ({count})',
+  'chat.expired': 'This saved agreement is no longer on the analysis server (it forgets documents for privacy). Scan it again to ask questions — everything else on this screen still works.',
 } as const;
 
 export type TranslationKey = keyof typeof en;
@@ -605,6 +587,33 @@ const guTable: Partial<Record<TranslationKey, string>> = {
   'chat.clause.risky': 'શું આ કલમ મારા માટે જોખમી છે?',
   'chat.clause.breach': 'જો હું આ કલમનો ભંગ કરું તો શું થાય?',
   'chat.clause.negotiate': 'મારે માલિકને શું બદલવા કહેવું જોઈએ?',
+  // R10 History (on this phone) + Phase 6 placeholder
+  'common.cancel': 'રદ કરો',
+  'checklist.phaseComingSoon': 'ટૂંક સમયમાં: તમારી સમગ્ર ભાડા પ્રક્રિયાનો એક પાનાનો સારાંશ. નોટરી, સબ-રજિસ્ટ્રાર અને પોલીસ સંબંધિત મદદ તબક્કા ૪ — નોંધણી કરો અને ચકાસોમાં છે.',
+  'history.privacyNote': 'ફક્ત આ ફોનમાં સાચવેલું છે. વિશ્લેષણ પછી અમારું સર્વર તમારો કરાર ભૂલી જાય છે.',
+  'history.savingOff': 'સેટિંગ્સમાં સાચવવાનું બંધ છે, તેથી નવા કરારો સાચવાતા નથી.',
+  'history.emptyTitle': 'હજી કોઈ કરાર સાચવેલો નથી',
+  'history.emptyText': 'તમે સ્કેન કરેલા કરારો અહીં સચવાય છે — ફક્ત આ ફોનમાં.',
+  'history.scanButton': 'કરાર સ્કેન કરો',
+  'history.meta': '{date} · {count} કલમો',
+  'history.risky': '{count} જોખમી',
+  'history.caution': '{count} તપાસવા જેવી',
+  'history.count': 'આ ફોનમાં {count} સાચવેલા',
+  'history.delete': 'કાઢી નાખો',
+  'history.deleteAll': 'બધું કાઢી નાખો',
+  'history.deleteTitle': 'આ કરાર કાઢી નાખવો છે?',
+  'history.deleteBody': 'તે આ ફોનમાંથી દૂર થશે.',
+  'history.deleteAllTitle': 'બધા સાચવેલા કરારો કાઢી નાખવા છે?',
+  'history.deleteAllBody': 'દરેક સાચવેલું વિશ્લેષણ આ ફોનમાંથી દૂર થશે. આ પાછું લાવી શકાશે નહીં.',
+  'history.openHint': 'સાચવેલું વિશ્લેષણ ખોલે છે. કાઢવા માટે લાંબું દબાવો.',
+  'history.openErrorTitle': 'ખોલી શકાયું નહીં',
+  'history.openError': 'આ સાચવેલો કરાર વાંચી શકાયો નહીં, તેથી તેને દૂર કરવામાં આવ્યો. કૃપા કરીને ફરી સ્કેન કરો.',
+  'settings.privacy': 'ગોપનીયતા અને ઇતિહાસ',
+  'settings.privacySub': 'અમારું સર્વર તમારા કરારનું વિશ્લેષણ કરીને પછી તેને ભૂલી જાય છે. તમારો ઇતિહાસ આ ફોનમાં જ રહે છે.',
+  'settings.saveHistory': 'કરારો આ ફોનમાં સાચવો',
+  'settings.saveHistoryDesc': 'ઇતિહાસ ટેબમાંથી જૂના વિશ્લેષણ ફરી ખોલો. છેલ્લા 20 સચવાય છે.',
+  'settings.deleteHistory': 'સાચવેલા કરારો કાઢી નાખો ({count})',
+  'chat.expired': 'આ સાચવેલો કરાર હવે વિશ્લેષણ સર્વર પર નથી (ગોપનીયતા માટે સર્વર દસ્તાવેજો ભૂલી જાય છે). પ્રશ્નો પૂછવા માટે તેને ફરી સ્કેન કરો — બાકીનું બધું પહેલાની જેમ ચાલે છે.',
 };
 
 const hiTable: Partial<Record<TranslationKey, string>> = {
@@ -728,6 +737,33 @@ const hiTable: Partial<Record<TranslationKey, string>> = {
   'chat.clause.risky': 'क्या यह शर्त मेरे लिए जोखिम भरी है?',
   'chat.clause.breach': 'अगर मैं यह शर्त तोड़ूँ तो क्या होगा?',
   'chat.clause.negotiate': 'मुझे मालिक से क्या बदलने को कहना चाहिए?',
+  // R10 History (on this phone) + Phase 6 placeholder
+  'common.cancel': 'रद्द करें',
+  'checklist.phaseComingSoon': 'जल्द आ रहा है: आपकी पूरी किराया प्रक्रिया का एक पेज का सारांश। नोटरी, सब-रजिस्ट्रार और पुलिस से जुड़ी मदद चरण 4 — पंजीकरण और सत्यापन करें में है।',
+  'history.privacyNote': 'सिर्फ़ इसी फ़ोन में सेव है। विश्लेषण के बाद हमारा सर्वर आपका अनुबंध भूल जाता है।',
+  'history.savingOff': 'सेटिंग्स में सेव करना बंद है, इसलिए नए अनुबंध नहीं रखे जाते।',
+  'history.emptyTitle': 'अभी कोई अनुबंध सेव नहीं है',
+  'history.emptyText': 'आपके स्कैन किए अनुबंध यहाँ सेव होते हैं — सिर्फ़ इसी फ़ोन में।',
+  'history.scanButton': 'अनुबंध स्कैन करें',
+  'history.meta': '{date} · {count} शर्तें',
+  'history.risky': '{count} जोखिम भरी',
+  'history.caution': '{count} जाँचने लायक',
+  'history.count': 'इस फ़ोन में {count} सेव',
+  'history.delete': 'हटाएँ',
+  'history.deleteAll': 'सब हटाएँ',
+  'history.deleteTitle': 'यह अनुबंध हटाना है?',
+  'history.deleteBody': 'यह इस फ़ोन से हट जाएगा।',
+  'history.deleteAllTitle': 'सभी सेव किए अनुबंध हटाने हैं?',
+  'history.deleteAllBody': 'सेव किया हर विश्लेषण इस फ़ोन से हट जाएगा। इसे वापस नहीं लाया जा सकता।',
+  'history.openHint': 'सेव किया विश्लेषण खोलता है। हटाने के लिए देर तक दबाएँ।',
+  'history.openErrorTitle': 'खोल नहीं सके',
+  'history.openError': 'यह सेव किया अनुबंध पढ़ा नहीं जा सका, इसलिए इसे हटा दिया गया। कृपया इसे फिर से स्कैन करें।',
+  'settings.privacy': 'गोपनीयता और इतिहास',
+  'settings.privacySub': 'हमारा सर्वर आपके अनुबंध का विश्लेषण करके उसे भूल जाता है। आपका इतिहास इसी फ़ोन में रहता है।',
+  'settings.saveHistory': 'अनुबंध इस फ़ोन में सेव करें',
+  'settings.saveHistoryDesc': 'इतिहास टैब से पुराने विश्लेषण फिर खोलें। आख़िरी 20 सेव रहते हैं।',
+  'settings.deleteHistory': 'सेव किए अनुबंध हटाएँ ({count})',
+  'chat.expired': 'यह सेव किया अनुबंध अब विश्लेषण सर्वर पर नहीं है (गोपनीयता के लिए सर्वर दस्तावेज़ भूल जाता है)। सवाल पूछने के लिए इसे फिर से स्कैन करें — बाकी सब पहले जैसा काम करता है।',
 };
 
 export const TRANSLATIONS: Record<LocaleCode, Record<TranslationKey, string>> = {

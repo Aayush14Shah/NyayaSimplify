@@ -179,11 +179,15 @@ export default function ChatScreen() {
       addChatMessage(docId, assistantMsg);
     } catch (err: any) {
       setChatMessagesLoading(docId, false);
-      const rateLimited = err?.response?.status === 429;
+      const status = err?.response?.status;
+      // 404: the server forgets agreements on restart (privacy) — a copy opened
+      // from History is still readable, but needs a fresh scan to chat.
+      const errorKey =
+        status === 429 ? 'chat.rateLimited' : status === 404 ? 'chat.expired' : 'chat.error';
       const errorMsg: ChatMessage = {
         id: `a-err-${Date.now()}`,
         role: 'assistant',
-        content: t(rateLimited ? 'chat.rateLimited' : 'chat.error'),
+        content: t(errorKey),
         timestamp: new Date().toISOString(),
       };
       addChatMessage(docId, errorMsg);

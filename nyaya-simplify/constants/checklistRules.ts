@@ -349,55 +349,8 @@ const STEPS: ProcessStep[] = [
     completed: false,
   },
 
-  // Phase 6 — Professional Help (Optional) ----------------------------------
-  {
-    id: 'pro_notary',
-    phaseId: 'phase_pro',
-    title: 'checklist.pro_notary.title',
-    quickSummary: 'checklist.pro_notary.summary',
-    description: 'checklist.pro_notary.description',
-    proTips: [
-      'checklist.pro_notary.tip.0',
-      'checklist.pro_notary.tip.1',
-    ],
-    completed: false,
-  },
-  {
-    id: 'pro_registrar_map',
-    phaseId: 'phase_pro',
-    title: 'checklist.pro_registrar_map.title',
-    quickSummary: 'checklist.pro_registrar_map.summary',
-    description: 'checklist.pro_registrar_map.description',
-    proTips: [
-      'checklist.pro_registrar_map.tip.0',
-      'checklist.pro_registrar_map.tip.1',
-    ],
-    completed: false,
-  },
-  {
-    id: 'pro_police_station',
-    phaseId: 'phase_pro',
-    title: 'checklist.pro_police_station.title',
-    quickSummary: 'checklist.pro_police_station.summary',
-    description: 'checklist.pro_police_station.description',
-    proTips: [
-      'checklist.pro_police_station.tip.0',
-      'checklist.pro_police_station.tip.1',
-    ],
-    completed: false,
-  },
-  {
-    id: 'pro_advocate',
-    phaseId: 'phase_pro',
-    title: 'checklist.pro_advocate.title',
-    quickSummary: 'checklist.pro_advocate.summary',
-    description: 'checklist.pro_advocate.description',
-    proTips: [
-      'checklist.pro_advocate.tip.0',
-      'checklist.pro_advocate.tip.1',
-    ],
-    completed: false,
-  },
+  // Phase 6 — intentionally empty for now (a journey summary will live here).
+  // Notary / Sub-Registrar / police lookups moved to Phase 4 — Register & Verify.
 ];
 
 /** Group steps by Phase, preserving the order in STEPS. */
@@ -412,8 +365,9 @@ export function generateProcessChecklist(): ProcessStep[] {
 }
 
 export function groupByPhase(steps: ProcessStep[]): PhaseGroup[] {
+  // Empty phases are kept so the UI can show a "coming soon" card (Phase 6).
   return PHASES.map((phase) => ({
     phase,
     steps: steps.filter((s) => s.phaseId === phase.id),
-  })).filter((g) => g.steps.length > 0);
+  }));
 }
