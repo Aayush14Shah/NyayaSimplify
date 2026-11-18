@@ -1,0 +1,24 @@
+{
+  "$comment": "Pinned terms for scripts/i18n-sync.mjs. `keepVerbatim` is never translated (proper nouns, portal names, statute names and section refs). `terms` pins the exact rendering a term must use in each language, so generated copy stays consistent with the hand-written tables in translations.ts.",
+  "keepVerbatim": [
+    "NyayaSimplify",
+    "GARVI",
+    "e-stamp",
+    "s.3A",
+    "s.17",
+    "s.23",
+    "Gujarat Stamp Act, 1958",
+    "Registration Act, 1908"
+  ],
+  "terms": {
+    "Sub-Registrar": { "gu": "સબ-રજિસ્ટ્રાર", "hi": "उप-निबंधक" },
+    "stamp duty": { "gu": "સ્ટેમ્પ ડ્યુટી", "hi": "स्टांप शुल्क" },
+    "registration": { "gu": "નોંધણી", "hi": "पंजीकरण" },
+    "notary": { "gu": "નોટરી", "hi": "नोटरी" },
+    "notarisation": { "gu": "નોટરાઇઝેશન", "hi": "नोटरीकरण" },
+    "rental agreement": { "gu": "ભાડા કરાર", "hi": "किराया अनुबंध" },
+    "tenant": { "gu": "ભાડૂત", "hi": "किरायेदार" },
+    "landlord": { "gu": "મકાનમાલિક", "hi": "मकान मालिक" },
+    "notice period": { "gu": "નોટિસ સમયગાળો", "hi": "नोटिस अवधि" }
+  }
+}

@@ -30,8 +30,9 @@ yarn-error.*
 .DS_Store
 *.pem
 
-# local env files
+# local env files (i18n sync needs GEMINI_API_KEY / GROQ_API_KEY here — never committed)
 .env*.local
+.env
 
 # typescript
 *.tsbuildinfo
