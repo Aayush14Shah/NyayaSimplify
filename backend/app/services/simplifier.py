@@ -23,6 +23,7 @@ from pathlib import Path
 from typing import Dict, List, Tuple
 
 from app.config import settings
+from app.services import consistency_guard
 
 log = logging.getLogger("nyaya.simplifier")
 
@@ -89,6 +90,9 @@ def simplify_texts(texts: List[str]) -> List[Dict[str, str]]:
     out = []
     for i in range(len(clean)):
         row = flat_outputs[i * len(LEVELS):(i + 1) * len(LEVELS)]
+        # Deterministic post-generation repair for known failure modes (digit hallucination,
+        # invented dates, landlord/tenant role swap) - see consistency_guard.py.
+        row = [consistency_guard.repair(clean[i], text) for text in row]
         out.append(dict(zip(LEVELS, row)))
     return out
 

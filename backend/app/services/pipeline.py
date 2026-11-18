@@ -12,7 +12,7 @@ import unicodedata
 
 from app.config import settings
 from app.schemas import Clause, DocStatus, DocumentResult, OCRInfo, Stage
-from app.services import clause_classifier, risk_classifier, risk_explainer, simplifier, stubs
+from app.services import clause_classifier, pii_redactor, risk_classifier, risk_explainer, simplifier, stubs
 from app.services.ocr import OCRUnavailable, UnsupportedFile, extract_text
 from app.services.segmentation import segment_pages
 from app.store import DocumentStore
@@ -101,6 +101,13 @@ def run_pipeline(doc_id: str, data: bytes, store: DocumentStore) -> None:
                 cid = n_clauses + 1
             clauses.append(Clause(clause_id=cid, clause_number=s.clause_number, kind=s.kind, original_clause=s.text))
         operative = [c for c in clauses if c.kind == "clause"]
+
+        # Strip phone/email/Aadhaar/PAN out of clause bodies before anything else sees them - see
+        # pii_redactor.py. Applies to original_clause (what gets stored and shown) too, not just
+        # the model inputs, and runs ahead of the stub/real split below so it can't be bypassed by
+        # either mode.
+        for c in operative:
+            c.original_clause = pii_redactor.redact(c.original_clause)
 
         # ---- A5 / A6 / A7: swap stub -> real model wrappers here (keep signatures) ----
         store.update(doc_id, stage=Stage.classifying)
