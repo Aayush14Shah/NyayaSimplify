@@ -10,6 +10,7 @@ import { useCallback } from 'react';
 import { Alert } from 'react-native';
 import { useRouter } from 'expo-router';
 
+import { isRequiredStep } from '@/constants/checklistRules';
 import { useAppContext } from '@/contexts/AppContext';
 import { useTranslation } from '@/i18n';
 
@@ -20,8 +21,9 @@ export function useStartNewAgreement() {
   const { t } = useTranslation();
   const { journeyAgreement, journeyChecklist } = useAppContext();
 
-  const done = journeyChecklist.filter((s) => s.completed).length;
-  const total = journeyChecklist.length;
+  const required = journeyChecklist.filter(isRequiredStep);
+  const done = required.filter((s) => s.completed).length;
+  const total = required.length;
   const inProgress = !!journeyAgreement && done > 0 && done < total;
 
   return useCallback(

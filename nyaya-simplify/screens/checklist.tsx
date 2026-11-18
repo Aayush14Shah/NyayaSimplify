@@ -28,6 +28,7 @@ import {
 } from '@/constants/theme';
 import {
   groupByPhase,
+  isRequiredStep,
   PHASES,
   type PhaseGroup,
   type PhaseId,
@@ -48,7 +49,7 @@ const PHASE_ACTION: Partial<
     {
       route: string;
       label: TranslationKey;
-      icon: 'calculator-outline' | 'business-outline';
+      icon: 'calculator-outline' | 'business-outline' | 'bag-check-outline';
     }
   >
 > = {
@@ -61,6 +62,11 @@ const PHASE_ACTION: Partial<
     route: '/register',
     label: 'checklist.phaseCtaRegister',
     icon: 'business-outline',
+  },
+  phase_pro: {
+    route: '/visit-kit',
+    label: 'checklist.phaseCtaKit',
+    icon: 'bag-check-outline',
   },
 };
 
@@ -116,8 +122,10 @@ export default function ChecklistScreen() {
   );
 
   // ---- Counters for progress bar ------------------------------------------
-  const totalCount = processSteps.length;
-  const completedCount = processSteps.filter((s) => s.completed).length;
+  // Phase 5 is optional — it is shown but not counted.
+  const requiredSteps = processSteps.filter(isRequiredStep);
+  const totalCount = requiredSteps.length;
+  const completedCount = requiredSteps.filter((s) => s.completed).length;
   const progressPct = totalCount === 0 ? 0 : (completedCount / totalCount) * 100;
 
   // ---- Handlers -----------------------------------------------------------
@@ -349,14 +357,11 @@ export default function ChecklistScreen() {
                 </View>
               </PressableScale>
 
-              {/* Phases 3 and 4 get a direct entry into their helper screen. */}
-              {!collapsed && renderPhaseAction(group.phase.id)}
-
-              {/* Phase 6 has no steps yet — a journey summary will live here. */}
+              {/* Phase 6 is a summary page, not steps — explain it above its button. */}
               {!collapsed && groupTotal === 0 && (
                 <View style={styles.comingSoon}>
                   <Ionicons
-                    name="sparkles-outline"
+                    name="bag-check-outline"
                     size={18}
                     color={Colors.primary}
                   />
@@ -365,6 +370,9 @@ export default function ChecklistScreen() {
                   </Text>
                 </View>
               )}
+
+              {/* Phases 3, 4 and 6 open their dedicated helper screen. */}
+              {!collapsed && renderPhaseAction(group.phase.id)}
 
               {!collapsed && groupTotal > 0 && (
                 <View style={styles.stepsList}>

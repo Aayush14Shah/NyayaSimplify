@@ -13,6 +13,7 @@ import { Ionicons } from '@expo/vector-icons';
 
 import { PressableScale } from '@/components/PressableScale';
 import { BorderRadius, Colors, FontSize, Shadows, Spacing } from '@/constants/theme';
+import { isRequiredStep } from '@/constants/checklistRules';
 import { useAppContext } from '@/contexts/AppContext';
 import { useStartNewAgreement } from '@/hooks/useStartNewAgreement';
 import { useTranslation } from '@/i18n';
@@ -29,10 +30,12 @@ export function JourneyProgressBar({ variant = 'compact', style }: JourneyProgre
   const { t } = useTranslation();
   const startNewAgreement = useStartNewAgreement();
 
-  const total = journeyChecklist.length;
-  const done = journeyChecklist.filter((s) => s.completed).length;
+  // Optional phases (Phase 5) never hold the journey back.
+  const required = journeyChecklist.filter(isRequiredStep);
+  const total = required.length;
+  const done = required.filter((s) => s.completed).length;
   const pct = total === 0 ? 0 : (done / total) * 100;
-  const nextStep = journeyChecklist.find((s) => !s.completed);
+  const nextStep = required.find((s) => !s.completed);
   const allDone = total > 0 && done === total;
 
   const nextLabel = allDone

@@ -51,7 +51,8 @@ export interface Phase {
     | 'business-outline'
     | 'home-outline'
     | 'people-outline'
-    | 'checkbox-outline';
+    | 'checkbox-outline'
+    | 'bag-check-outline';
 }
 
 export const PHASES: Phase[] = [
@@ -89,7 +90,7 @@ export const PHASES: Phase[] = [
     id: 'phase_pro',
     title: 'phase.phase_pro.title',
     subtitle: 'phase.phase_pro.subtitle',
-    icon: 'people-outline',
+    icon: 'bag-check-outline',
   },
 ];
 
@@ -349,9 +350,17 @@ const STEPS: ProcessStep[] = [
     completed: false,
   },
 
-  // Phase 6 — intentionally empty for now (a journey summary will live here).
-  // Notary / Sub-Registrar / police lookups moved to Phase 4 — Register & Verify.
+  // Phase 6 — Visit-Day Kit. Deliberately NOT steps: it is a one-page summary
+  // (screens/visitKit.tsx) built from the Phase 3/4 trackers.
 ];
+
+/** Phases the user may skip. Their steps stay visible and tickable but do not
+ *  count towards the journey progress ("12 of 12 done" without them). */
+export const OPTIONAL_PHASES: PhaseId[] = ['phase_movein'];
+
+export function isRequiredStep(step: ProcessStep): boolean {
+  return !OPTIONAL_PHASES.includes(step.phaseId);
+}
 
 /** Group steps by Phase, preserving the order in STEPS. */
 export interface PhaseGroup {
