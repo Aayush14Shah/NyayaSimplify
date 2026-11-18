@@ -4,7 +4,9 @@
 // — Module Priority Guide §R13
 // ---------------------------------------------------------------------------
 import {
+  Alert,
   StyleSheet,
+  Switch,
   Text,
   TouchableOpacity,
   View,
@@ -34,7 +36,21 @@ const LEVEL_DESC: Record<ComprehensionLevel, TranslationKey> = {
 };
 
 export default function SettingsScreen() {
-  const { comprehensionLevel, setComprehensionLevel } = useAppContext();
+  const {
+    comprehensionLevel,
+    setComprehensionLevel,
+    history,
+    historyEnabled,
+    setHistoryEnabled,
+    clearHistory,
+  } = useAppContext();
+
+  const confirmClearHistory = () => {
+    Alert.alert(t('history.deleteAllTitle'), t('history.deleteAllBody'), [
+      { text: t('common.cancel'), style: 'cancel' },
+      { text: t('history.deleteAll'), style: 'destructive', onPress: clearHistory },
+    ]);
+  };
   const { t, locale, setLocale } = useTranslation();
 
   return (
@@ -104,6 +120,38 @@ export default function SettingsScreen() {
             </TouchableOpacity>
           );
         })}
+      </View>
+
+      {/* ---- R10 Privacy & history (saved on this phone only) ---- */}
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>{t('settings.privacy')}</Text>
+        <Text style={styles.sectionSubtitle}>{t('settings.privacySub')}</Text>
+
+        <View style={styles.switchRow}>
+          <View style={styles.optionContent}>
+            <Text style={styles.optionLabel}>{t('settings.saveHistory')}</Text>
+            <Text style={styles.optionDesc}>{t('settings.saveHistoryDesc')}</Text>
+          </View>
+          <Switch
+            value={historyEnabled}
+            onValueChange={setHistoryEnabled}
+            trackColor={{ false: Colors.border, true: Colors.primaryLight }}
+            thumbColor={historyEnabled ? Colors.primary : '#FFFFFF'}
+            accessibilityLabel={t('settings.saveHistory')}
+          />
+        </View>
+
+        <TouchableOpacity
+          style={[styles.clearHistoryButton, history.length === 0 && styles.disabled]}
+          activeOpacity={0.7}
+          disabled={history.length === 0}
+          onPress={confirmClearHistory}
+        >
+          <Ionicons name="trash-outline" size={18} color={Colors.risky} />
+          <Text style={styles.clearHistoryText}>
+            {t('settings.deleteHistory', { count: history.length })}
+          </Text>
+        </TouchableOpacity>
       </View>
 
       {/* ---- About ---- */}
@@ -257,5 +305,32 @@ const styles = StyleSheet.create({
     fontSize: FontSize.md,
     fontWeight: '500',
     color: Colors.primary,
+  },
+  switchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+    padding: Spacing.md,
+    borderRadius: BorderRadius.md,
+    backgroundColor: Colors.card,
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+  clearHistoryButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    marginTop: Spacing.sm,
+    padding: Spacing.md,
+    borderRadius: BorderRadius.md,
+    backgroundColor: Colors.riskyBackground,
+  },
+  clearHistoryText: {
+    fontSize: FontSize.md,
+    fontWeight: '600',
+    color: Colors.risky,
+  },
+  disabled: {
+    opacity: 0.5,
   },
 });

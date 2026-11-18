@@ -7,6 +7,7 @@ import React, {
   useCallback,
   useContext,
   useEffect,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -24,6 +25,20 @@ import {
   LOCALE_CODES,
   type LocaleCode,
 } from '@/i18n/translations';
+import {
+  HISTORY_LIMIT,
+  loadHistoryDocument,
+  loadHistoryEnabled,
+  loadHistoryIndex,
+  loadJourney,
+  removeHistoryDocuments,
+  saveHistoryDocument,
+  saveHistoryEnabled,
+  saveHistoryIndex,
+  saveJourney,
+  toHistoryEntry,
+  type HistoryEntry,
+} from '@/services/historyStore';
 
 const LOCALE_STORAGE_KEY = 'nyayasimplify.locale';
 
@@ -51,10 +66,19 @@ interface AppContextType {
   locale: LocaleCode;
   setLocale: (locale: LocaleCode) => void;
 
-  /** All previously scanned documents (history) */
-  documents: Document[];
-  addDocument: (doc: Document) => void;
-  removeDocument: (id: string) => void;
+  /** R10 — History saved ON THIS PHONE only (newest first). */
+  history: HistoryEntry[];
+  /** False until the saved index has been read on launch. */
+  historyLoaded: boolean;
+  /** User setting: save new analyses on this phone (default on). */
+  historyEnabled: boolean;
+  setHistoryEnabled: (enabled: boolean) => void;
+  /** Save (or refresh) a finished analysis. No-op when history is off. */
+  saveToHistory: (doc: Document) => void;
+  /** Load a saved analysis and make it the current document. */
+  openFromHistory: (id: string) => Promise<Document | null>;
+  deleteFromHistory: (id: string) => void;
+  clearHistory: () => void;
 
   /** The document currently being viewed */
   currentDocument: Document | null;
@@ -109,7 +133,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
     useState<ComprehensionLevel>('adult');
   // R13 — UI language. Seeded from the device, replaced by the saved choice.
   const [locale, setLocaleState] = useState<LocaleCode>(detectDeviceLocale);
-  const [documents, setDocuments] = useState<Document[]>([]);
+  // R10 — on-device history (see services/historyStore.ts).
+  const [history, setHistory] = useState<HistoryEntry[]>([]);
+  const historyRef = useRef<HistoryEntry[]>([]);
+  const [historyLoaded, setHistoryLoaded] = useState(false);
+  const [historyEnabled, setHistoryEnabledState] = useState(true);
+  const lastWrittenDoc = useRef<Document | null>(null);
+  const [journeyLoaded, setJourneyLoaded] = useState(false);
   const [currentDocument, setCurrentDocument] = useState<Document | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [chatMessages, setChatMessages] = useState<Record<string, ChatMessage[]>>({});
@@ -122,13 +152,95 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // R8 / Phase 3 — Prepare-Documents tracker (see toggleDocItem).
   const [docTracker, setDocTracker] = useState<Record<string, true>>({});
 
-  const addDocument = (doc: Document) => {
-    setDocuments((prev) => [doc, ...prev]);
-  };
+  // ---- R10 history ---------------------------------------------------------
+  const commitHistory = useCallback((next: HistoryEntry[]) => {
+    historyRef.current = next;
+    setHistory(next);
+    saveHistoryIndex(next);
+  }, []);
 
-  const removeDocument = (id: string) => {
-    setDocuments((prev) => prev.filter((d) => d.id !== id));
-  };
+  // Restore the history index, the save-history setting and the journey ticks once.
+  useEffect(() => {
+    let cancelled = false;
+    Promise.all([loadHistoryIndex(), loadHistoryEnabled(), loadJourney()]).then(
+      ([entries, enabled, journey]) => {
+        if (cancelled) return;
+        // Keep anything saved in the few ms before the index finished loading.
+        const early = historyRef.current;
+        const restored = [...early, ...entries.filter((e) => !early.some((x) => x.id === e.id))];
+        historyRef.current = restored;
+        setHistory(restored);
+        if (early.length) saveHistoryIndex(restored);
+        setHistoryEnabledState(enabled);
+        setHistoryLoaded(true);
+        if (journey) {
+          const done = new Set(journey.doneStepIds);
+          setJourneyChecklist(
+            generateProcessChecklist().map((s) => ({ ...s, completed: done.has(s.id) })),
+          );
+          setDocTracker(journey.docTracker);
+        }
+        setJourneyLoaded(true);
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const saveToHistory = useCallback(
+    (doc: Document) => {
+      if (!historyEnabled) return;
+      lastWrittenDoc.current = doc;
+      saveHistoryDocument(doc).then((ok) => {
+        if (!ok) return;
+        const prev = historyRef.current;
+        const existing = prev.find((e) => e.id === doc.id);
+        const merged = [toHistoryEntry(doc, existing?.savedAt), ...prev.filter((e) => e.id !== doc.id)];
+        const kept = merged.slice(0, HISTORY_LIMIT);
+        removeHistoryDocuments(merged.slice(HISTORY_LIMIT).map((e) => e.id));
+        commitHistory(kept);
+      });
+    },
+    [historyEnabled, commitHistory],
+  );
+
+  const openFromHistory = useCallback(async (id: string) => {
+    const doc = await loadHistoryDocument(id);
+    if (doc) {
+      lastWrittenDoc.current = doc; // already on disk — don't rewrite it
+      setCurrentDocument(doc);
+    }
+    return doc;
+  }, []);
+
+  const deleteFromHistory = useCallback(
+    (id: string) => {
+      removeHistoryDocuments([id]);
+      commitHistory(historyRef.current.filter((e) => e.id !== id));
+    },
+    [commitHistory],
+  );
+
+  const clearHistory = useCallback(() => {
+    removeHistoryDocuments(historyRef.current.map((e) => e.id));
+    commitHistory([]);
+  }, [commitHistory]);
+
+  const setHistoryEnabled = useCallback((enabled: boolean) => {
+    setHistoryEnabledState(enabled);
+    saveHistoryEnabled(enabled);
+  }, []);
+
+  // Keep a saved agreement in sync when it changes after saving
+  // (e.g. the rent / state override on the Prepare Documents screen).
+  useEffect(() => {
+    const doc = currentDocument;
+    if (!doc || doc === lastWrittenDoc.current) return;
+    if (!historyRef.current.some((e) => e.id === doc.id)) return;
+    lastWrittenDoc.current = doc;
+    saveHistoryDocument(doc);
+  }, [currentDocument]);
 
   // R13 — restore the saved language once, on launch.
   useEffect(() => {
@@ -151,6 +263,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
       // Persisting is best-effort; the in-memory choice still applies.
     });
   }, []);
+
+  // R8 — persist journey ticks (ids only). Waits for the restore so the
+  // fresh, empty checklist never overwrites the saved progress.
+  useEffect(() => {
+    if (!journeyLoaded) return;
+    saveJourney({
+      doneStepIds: journeyChecklist.filter((s) => s.completed).map((s) => s.id),
+      docTracker,
+    });
+  }, [journeyLoaded, journeyChecklist, docTracker]);
 
   const toggleJourneyStep = useCallback((stepId: string) => {
     setJourneyChecklist((prev) =>
@@ -206,7 +328,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
         extractedInfo: { ...(d.extractedInfo ?? {}), ...info },
       };
     };
-    setDocuments((prev) => prev.map(updateDoc));
     setCurrentDocument((prev) => (prev ? updateDoc(prev) : prev));
   };
 
@@ -253,9 +374,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setComprehensionLevel,
         locale,
         setLocale,
-        documents,
-        addDocument,
-        removeDocument,
+        history,
+        historyLoaded,
+        historyEnabled,
+        setHistoryEnabled,
+        saveToHistory,
+        openFromHistory,
+        deleteFromHistory,
+        clearHistory,
         currentDocument,
         setCurrentDocument,
         isLoading,

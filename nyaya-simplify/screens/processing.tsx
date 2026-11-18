@@ -132,7 +132,7 @@ export default function ProcessingScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { documentId } = useLocalSearchParams<{ documentId?: string }>();
-  const { setCurrentDocument, completeJourneyPhase } = useAppContext();
+  const { setCurrentDocument, saveToHistory, completeJourneyPhase } = useAppContext();
 
   const [progress, setProgress] = useState(0); // completed steps (0..TOTAL)
   const [result, setResult] = useState<ProcessingResult | null>(null);
@@ -197,11 +197,13 @@ export default function ProcessingScreen() {
       ocrInfo: result.ocrInfo,
     };
     setCurrentDocument(doc);
+    // R10 — keep the finished analysis on this phone only (History tab).
+    saveToHistory(doc);
     // R8 — the scan/upload has genuinely finished, so advance the global
     // journey checklist past "Scan & Capture" automatically.
     completeJourneyPhase('phase_scan');
     router.replace('/results');
-  }, [result, progress, router, setCurrentDocument, completeJourneyPhase]);
+  }, [result, progress, router, setCurrentDocument, saveToHistory, completeJourneyPhase]);
 
   // ---- Animate progress bar + hero -------------------------------------
   useEffect(() => {

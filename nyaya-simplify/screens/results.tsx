@@ -30,6 +30,7 @@ import {
   Spacing,
 } from '@/constants/theme';
 import { useAppContext } from '@/contexts/AppContext';
+import { useTranslation } from '@/i18n';
 import type { OcrInfo, RiskLevel } from '@/types';
 
 // ---------------------------------------------------------------------------
@@ -167,6 +168,7 @@ export default function ResultsScreen() {
   const insets = useSafeAreaInsets();
   const { currentDocument, comprehensionLevel, completeJourneyStep, viewedClauses } =
     useAppContext();
+  const { t } = useTranslation();
 
   const doc = currentDocument;
 
@@ -411,9 +413,14 @@ export default function ResultsScreen() {
         <View style={styles.quickActionsRow}>
           <PressableScale
             style={[styles.quickAction, styles.quickActionChat]}
-            onPress={() => router.push('/chat' as any)}
+            onPress={() =>
+              router.push({
+                pathname: '/chat' as any,
+                params: doc?.id ? { documentId: doc.id } : {},
+              })
+            }
             accessibilityRole="button"
-            accessibilityLabel="Ask questions about this agreement"
+            accessibilityLabel={t('results.askAi.subtitle')}
           >
             <View
               style={[
@@ -428,9 +435,9 @@ export default function ResultsScreen() {
               />
             </View>
             <View style={styles.quickActionTextWrap}>
-              <Text style={styles.quickActionTitle}>Ask AI</Text>
+              <Text style={styles.quickActionTitle}>{t('results.askAi.title')}</Text>
               <Text style={styles.quickActionSubtitle}>
-                Q&A about this document
+                {t('results.askAi.subtitle')}
               </Text>
             </View>
             <Ionicons

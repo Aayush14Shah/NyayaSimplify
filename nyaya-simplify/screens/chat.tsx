@@ -23,6 +23,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 
+import { AiGeneratedTag } from '@/components/AiGeneratedTag';
 import { JourneyProgressBar } from '@/components/JourneyProgressBar';
 import { PressableScale } from '@/components/PressableScale';
 import {
@@ -35,15 +36,28 @@ import {
   Spacing,
 } from '@/constants/theme';
 import { useAppContext } from '@/contexts/AppContext';
+import { useTranslation } from '@/i18n';
+import type { TranslationKey } from '@/i18n/translations';
 import { api } from '@/services/api';
 import type { ChatMessage, Clause } from '@/types';
 
-const SUGGESTED_QUESTIONS: { label: string; query: string }[] = [
-  { label: 'What should I watch out for?', query: 'What are the most risky clauses in this agreement and what should I watch out for?' },
-  { label: 'How much is the security deposit?', query: 'How much is the security deposit and when will it be refunded?' },
-  { label: 'Can the owner evict me quickly?', query: 'What are the termination and notice period rules? Can the owner evict me quickly?' },
-  { label: 'Am I allowed to sublet?', query: 'Am I allowed to sublet the property or have long-term guests?' },
+/** One-tap questions shown while a specific clause is in focus. */
+const CLAUSE_QUESTIONS: TranslationKey[] = [
+  'chat.clause.explain',
+  'chat.clause.risky',
+  'chat.clause.breach',
+  'chat.clause.negotiate',
 ];
+
+const SUGGESTED_QUESTIONS: { label: TranslationKey; query: TranslationKey }[] = [
+  { label: 'chat.suggest.risky.label', query: 'chat.suggest.risky.query' },
+  { label: 'chat.suggest.deposit.label', query: 'chat.suggest.deposit.query' },
+  { label: 'chat.suggest.evict.label', query: 'chat.suggest.evict.query' },
+  { label: 'chat.suggest.rentHike.label', query: 'chat.suggest.rentHike.query' },
+];
+
+/** How many previous messages are sent with each question so follow-ups make sense. */
+const HISTORY_TURNS = 6;
 
 export default function ChatScreen() {
   const router = useRouter();
@@ -58,11 +72,23 @@ export default function ChatScreen() {
     currentDocument,
     chatMessages,
     addChatMessage,
+    clearChatMessages,
     setChatMessagesLoading,
+    comprehensionLevel,
   } = useAppContext();
+  const { t, locale } = useTranslation();
 
   const doc = currentDocument;
   const docId = doc?.id ?? params.documentId ?? '';
+  // Clause the user came from ("Ask about this clause"). Sent with every question until cleared,
+  // so "is this risky?" / "explain this" always refer to it.
+  const [focusClauseId, setFocusClauseId] = useState<number | undefined>(() =>
+    params.highlightClauseId ? Number(params.highlightClauseId) : undefined,
+  );
+  const focusClause =
+    focusClauseId !== undefined
+      ? doc?.clauses.find((c) => c.id === focusClauseId)
+      : undefined;
 
   const [input, setInput] = useState(params.prefill ?? '');
   const flatRef = useRef<FlatList<ChatMessage>>(null);
@@ -72,27 +98,34 @@ export default function ChatScreen() {
   const messages: ChatMessage[] = useMemo(() => {
     const existing = chatMessages[docId] ?? [];
     if (existing.length > 0) return existing;
-    const highlight = params.highlightClauseId
-      ? Number(params.highlightClauseId)
-      : null;
-    const clause = highlight
-      ? doc?.clauses.find((c) => c.id === highlight)
-      : null;
-    const title = clause
-      ? `Ask me anything about the "${CLAUSE_TYPE_LABELS[clause.clauseType]}" clause (clause ${clause.id}) or the full agreement.`
-      : 'Ask me anything about this rental agreement — clauses, risks, notice periods, deposits, utilities, or anything else.';
+    const intro = focusClause
+      ? t('chat.welcomeClause', {
+          type: CLAUSE_TYPE_LABELS[focusClause.clauseType],
+          id: focusClause.id,
+        })
+      : t('chat.welcomeGeneral');
     return [
       {
         id: `welcome-${docId || 'draft'}`,
         role: 'assistant',
-        content:
-          `Hi! I've read through ${doc?.title ?? 'this agreement'} and I'm ready to answer your questions. ${title}`,
+        content: `${t('chat.welcome', { title: doc?.title ?? t('chat.thisAgreement') })} ${intro}`,
         timestamp: new Date().toISOString(),
       },
     ];
-  }, [chatMessages, docId, doc, params.highlightClauseId]);
+  }, [chatMessages, docId, doc, focusClause, t]);
 
   const isLoading = messages.some((m) => m.isLoading);
+  const hasConversation = (chatMessages[docId] ?? []).length > 0;
+
+  // Follow-up chips only under the latest answer, and only when idle.
+  const lastAssistantId = useMemo(() => {
+    for (let i = messages.length - 1; i >= 0; i--) {
+      if (messages[i].role === 'assistant' && !messages[i].isLoading) {
+        return messages[i].id;
+      }
+    }
+    return undefined;
+  }, [messages]);
 
   // ---- Handlers -----------------------------------------------------------
   const scrollToBottom = () => {
@@ -109,6 +142,12 @@ export default function ChatScreen() {
     const text = (rawText ?? input).trim();
     if (!text || !docId || isLoading) return;
 
+    // Previous real turns (no welcome / loading / error bubbles), captured before we add this one.
+    const history = (chatMessages[docId] ?? [])
+      .filter((m) => !m.isLoading && !m.id.startsWith('a-err-'))
+      .slice(-HISTORY_TURNS)
+      .map((m) => ({ role: m.role, content: m.content }));
+
     const userMsg: ChatMessage = {
       id: `u-${Date.now()}`,
       role: 'user',
@@ -123,6 +162,10 @@ export default function ChatScreen() {
       const response = await api.chat({
         documentId: docId,
         question: text,
+        language: locale,
+        history,
+        focusClauseId: focusClause?.id,
+        readingLevel: comprehensionLevel,
       });
       setChatMessagesLoading(docId, false);
       const assistantMsg: ChatMessage = {
@@ -131,15 +174,20 @@ export default function ChatScreen() {
         content: response.answer,
         timestamp: new Date().toISOString(),
         sourceClauseIds: response.sourceClauseIds,
+        followUpQuestions: response.followUpQuestions,
       };
       addChatMessage(docId, assistantMsg);
-    } catch (err) {
+    } catch (err: any) {
       setChatMessagesLoading(docId, false);
+      const status = err?.response?.status;
+      // 404: the server forgets agreements on restart (privacy) — a copy opened
+      // from History is still readable, but needs a fresh scan to chat.
+      const errorKey =
+        status === 429 ? 'chat.rateLimited' : status === 404 ? 'chat.expired' : 'chat.error';
       const errorMsg: ChatMessage = {
         id: `a-err-${Date.now()}`,
         role: 'assistant',
-        content:
-          "Sorry, I couldn't reach the analysis service right now. Please check your connection and try again in a moment.",
+        content: t(errorKey),
         timestamp: new Date().toISOString(),
       };
       addChatMessage(docId, errorMsg);
@@ -156,12 +204,12 @@ export default function ChatScreen() {
             hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
             style={styles.iconButton}
             accessibilityRole="button"
-            accessibilityLabel="Go back"
+            accessibilityLabel={t('chat.goBack')}
           >
             <Ionicons name="arrow-back" size={24} color={Colors.text} />
           </Pressable>
           <View style={styles.headerText}>
-            <Text style={styles.headerTitle}>Ask about this document</Text>
+            <Text style={styles.headerTitle}>{t('chat.title')}</Text>
           </View>
           <View style={styles.iconButton} />
         </View>
@@ -171,16 +219,15 @@ export default function ChatScreen() {
             size={64}
             color={Colors.border}
           />
-          <Text style={styles.emptyTitle}>No document selected</Text>
+          <Text style={styles.emptyTitle}>{t('chat.emptyTitle')}</Text>
           <Text style={styles.emptyText}>
-            Open a scanned agreement first, then ask questions about its
-            clauses and risks.
+            {t('chat.emptyText')}
           </Text>
           <PressableScale
             style={styles.emptyButton}
             onPress={() => router.back()}
           >
-            <Text style={styles.emptyButtonText}>Back to Results</Text>
+            <Text style={styles.emptyButtonText}>{t('chat.emptyButton')}</Text>
           </PressableScale>
         </View>
       </View>
@@ -196,7 +243,7 @@ export default function ChatScreen() {
     if (clauses.length === 0) return null;
     return (
       <View style={styles.refsWrap}>
-        <Text style={styles.refsHeading}>Based on clause{clauses.length > 1 ? 's' : ''}:</Text>
+        <Text style={styles.refsHeading}>{t('chat.basedOn')}</Text>
         {clauses.map((c) => {
           const meta = RISK_META[c.riskLevel];
           return (
@@ -231,7 +278,7 @@ export default function ChatScreen() {
           <View style={[styles.msgBubble, styles.bubbleAssistant]}>
             <View style={styles.typingRow}>
               <ActivityIndicator size="small" color={Colors.primary} />
-              <Text style={styles.typingText}>Analysing your agreement…</Text>
+              <Text style={styles.typingText}>{t('chat.thinking')}</Text>
             </View>
           </View>
         </View>
@@ -260,7 +307,29 @@ export default function ChatScreen() {
             {item.content}
           </Text>
           {!isUser && renderClauseReferences(item.sourceClauseIds)}
+          {!isUser && !item.id.startsWith('welcome-') && !item.id.startsWith('a-err-') && (
+            <AiGeneratedTag style={styles.aiTag} />
+          )}
         </View>
+        {!isUser && item.id === lastAssistantId && !isLoading &&
+          (item.followUpQuestions?.length ?? 0) > 0 && (
+            <View style={styles.followUpsWrap}>
+              <Text style={styles.followUpsTitle}>{t('chat.followUpsTitle')}</Text>
+              {item.followUpQuestions!.map((q) => (
+                <PressableScale
+                  key={q}
+                  style={styles.followUpChip}
+                  onPress={() => sendMessage(q)}
+                  accessibilityRole="button"
+                >
+                  <Ionicons name="return-down-forward" size={14} color={Colors.primary} />
+                  <Text style={styles.followUpText} numberOfLines={2}>
+                    {q}
+                  </Text>
+                </PressableScale>
+              ))}
+            </View>
+          )}
       </View>
     );
   };
@@ -278,13 +347,13 @@ export default function ChatScreen() {
           hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
           style={styles.iconButton}
           accessibilityRole="button"
-          accessibilityLabel="Go back to results"
+          accessibilityLabel={t('chat.goBack')}
         >
           <Ionicons name="arrow-back" size={24} color={Colors.text} />
         </Pressable>
         <View style={styles.headerText}>
           <Text style={styles.headerTitle} numberOfLines={1}>
-            Ask about this document
+            {t('chat.title')}
           </Text>
           <View style={styles.headerStatusRow}>
             <View
@@ -294,16 +363,33 @@ export default function ChatScreen() {
               ]}
             />
             <Text style={styles.headerStatusText}>
-              {doc?.clauses.length ?? 0} clauses indexed
+              {t('chat.clausesIndexed', { count: doc?.clauses.length ?? 0 })}
             </Text>
           </View>
         </View>
-        <View style={styles.iconButton} />
+        {hasConversation ? (
+          <Pressable
+            onPress={() => clearChatMessages(docId)}
+            disabled={isLoading}
+            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            style={styles.iconButton}
+            accessibilityRole="button"
+            accessibilityLabel={t('chat.clear')}
+          >
+            <Ionicons name="refresh-outline" size={22} color={Colors.textSecondary} />
+          </Pressable>
+        ) : (
+          <View style={styles.iconButton} />
+        )}
       </View>
 
       {/* ---- R8 live journey bar ---- */}
       <View style={styles.journeyWrap}>
         <JourneyProgressBar />
+      </View>
+      <View style={styles.disclaimer}>
+        <Ionicons name="information-circle-outline" size={14} color={Colors.textSecondary} />
+        <Text style={styles.disclaimerText}>{t('chat.disclaimer')}</Text>
       </View>
 
       {/* ---- Messages list ----------------------------------------------- */}
@@ -317,15 +403,15 @@ export default function ChatScreen() {
         showsVerticalScrollIndicator={false}
         ItemSeparatorComponent={() => <View style={{ height: Spacing.sm }} />}
         ListFooterComponent={
-          messages.length <= 1 ? (
+          messages.length <= 1 && !focusClause ? (
             <View style={styles.suggestionsCard}>
-              <Text style={styles.suggestionsTitle}>Try asking about:</Text>
+              <Text style={styles.suggestionsTitle}>{t('chat.suggestionsTitle')}</Text>
               <View style={styles.suggestionsWrap}>
                 {SUGGESTED_QUESTIONS.map((q) => (
                   <PressableScale
                     key={q.label}
                     style={styles.suggestionChip}
-                    onPress={() => sendMessage(q.query)}
+                    onPress={() => sendMessage(t(q.query))}
                     disabled={isLoading}
                   >
                     <Ionicons
@@ -334,7 +420,7 @@ export default function ChatScreen() {
                       color={Colors.primary}
                     />
                     <Text style={styles.suggestionText} numberOfLines={2}>
-                      {q.label}
+                      {t(q.label)}
                     </Text>
                   </PressableScale>
                 ))}
@@ -344,13 +430,58 @@ export default function ChatScreen() {
         }
       />
 
+      {/* ---- Clause focus banner ("Ask about this clause") ----------------- */}
+      {focusClause && (
+        <View style={styles.focusBar}>
+          <View style={styles.focusHeader}>
+            <View
+              style={[
+                styles.refDot,
+                { backgroundColor: RISK_META[focusClause.riskLevel].color },
+              ]}
+            />
+            <Text style={styles.focusTitle} numberOfLines={1}>
+              {t('chat.focusLabel', {
+                id: focusClause.id,
+                type: CLAUSE_TYPE_LABELS[focusClause.clauseType],
+              })}
+            </Text>
+            <Pressable
+              onPress={() => setFocusClauseId(undefined)}
+              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              accessibilityRole="button"
+              accessibilityLabel={t('chat.focusClear')}
+            >
+              <Ionicons name="close-circle" size={18} color={Colors.textSecondary} />
+            </Pressable>
+          </View>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={styles.focusChips}
+          >
+            {CLAUSE_QUESTIONS.map((key) => (
+              <PressableScale
+                key={key}
+                style={styles.focusChip}
+                onPress={() => sendMessage(t(key))}
+                disabled={isLoading}
+              >
+                <Text style={styles.focusChipText}>{t(key)}</Text>
+              </PressableScale>
+            ))}
+          </ScrollView>
+        </View>
+      )}
+
       {/* ---- Input bar ---------------------------------------------------- */}
       <View style={[styles.inputBar, { paddingBottom: insets.bottom + Spacing.sm }]}>
         <View style={styles.inputWrap}>
           <TextInput
             ref={inputRef}
             style={styles.textInput}
-            placeholder="Ask a question about this agreement…"
+            placeholder={t('chat.placeholder')}
             placeholderTextColor={Colors.textLight}
             value={input}
             onChangeText={setInput}
@@ -371,7 +502,7 @@ export default function ChatScreen() {
           onPress={() => sendMessage()}
           disabled={!input.trim() || isLoading}
           accessibilityRole="button"
-          accessibilityLabel={isLoading ? 'Waiting for response' : 'Send message'}
+          accessibilityLabel={isLoading ? t('chat.waiting') : t('chat.send')}
         >
           {isLoading ? (
             <ActivityIndicator size="small" color="#FFFFFF" />
@@ -458,7 +589,8 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   msgRowAssistant: {
-    justifyContent: 'flex-start',
+    flexDirection: 'column',
+    alignItems: 'flex-start',
   },
   msgBubble: {
     maxWidth: '86%',
@@ -487,6 +619,99 @@ const styles = StyleSheet.create({
   },
   msgTextAssistant: {
     color: Colors.text,
+  },
+
+  // AI tag + follow-up suggestions under an answer
+  aiTag: {
+    marginTop: Spacing.sm,
+  },
+  followUpsWrap: {
+    marginTop: Spacing.sm,
+    maxWidth: '86%',
+    gap: 6,
+  },
+  followUpsTitle: {
+    fontSize: FontSize.xs,
+    fontWeight: '600',
+    color: Colors.textSecondary,
+  },
+  followUpChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    alignSelf: 'flex-start',
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: 6,
+    borderRadius: BorderRadius.sm,
+    borderWidth: 1,
+    borderColor: `${Colors.primary}33`,
+    backgroundColor: Colors.surface,
+  },
+  followUpText: {
+    flexShrink: 1,
+    fontSize: FontSize.sm,
+    fontWeight: '600',
+    color: Colors.primaryDark,
+  },
+
+  // Clause focus banner
+  focusBar: {
+    borderTopWidth: 1,
+    borderTopColor: Colors.divider,
+    backgroundColor: Colors.primarySoft,
+    paddingTop: Spacing.sm,
+    paddingBottom: Spacing.xs,
+  },
+  focusHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: Spacing.md,
+  },
+  focusTitle: {
+    flex: 1,
+    fontSize: FontSize.sm,
+    fontWeight: '700',
+    color: Colors.primaryDark,
+  },
+  focusChips: {
+    gap: Spacing.sm,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+  },
+  focusChip: {
+    paddingHorizontal: Spacing.sm + 2,
+    paddingVertical: 6,
+    borderRadius: BorderRadius.lg,
+    backgroundColor: Colors.surface,
+    borderWidth: 1,
+    borderColor: `${Colors.primary}33`,
+  },
+  focusChipText: {
+    fontSize: FontSize.sm,
+    fontWeight: '600',
+    color: Colors.primaryDark,
+  },
+
+  // "Not legal advice" strip
+  disclaimer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginHorizontal: Spacing.md,
+    marginBottom: Spacing.xs,
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: 6,
+    borderRadius: BorderRadius.sm,
+    backgroundColor: Colors.surface,
+    borderWidth: 1,
+    borderColor: Colors.divider,
+  },
+  disclaimerText: {
+    flex: 1,
+    fontSize: FontSize.xs,
+    color: Colors.textSecondary,
+    lineHeight: 16,
   },
 
   // Typing / loading state

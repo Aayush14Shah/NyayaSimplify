@@ -1,10 +1,19 @@
+from pathlib import Path
 from typing import Literal, Optional
 
+from pydantic import AliasChoices, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+_BACKEND_DIR = Path(__file__).resolve().parent.parent
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_prefix="NYAYA_", env_file=".env", extra="ignore")
+    # backend/.env is found by absolute path, so it loads no matter which folder uvicorn starts from;
+    # a .env in the current working directory (if different) still overrides it.
+    model_config = SettingsConfigDict(
+        env_prefix="NYAYA_", env_file=(_BACKEND_DIR / ".env", ".env"), extra="ignore",
+        populate_by_name=True,
+    )
 
     # --- OCR (A3) ---
     tesseract_lang: str = "eng"          # e.g. "eng+guj+hin" once those language packs are installed
@@ -35,6 +44,27 @@ class Settings(BaseSettings):
     risk_explainer: Literal["stub", "real"] = "stub"
     risk_explainer_model_dir: Optional[str] = None
     risk_explainer_base_model: str = "google/flan-t5-base"  # separate LoRA adapter, same frozen base
+
+    # --- A9 "Ask AI" document chat (see app/services/chat_service.py) ---
+    # "real" = retrieval + hosted LLM; "stub" = keyword-overlap answer, no network.
+    # Real mode with no API key for the chosen provider quietly falls back to the stub answer.
+    chat_mode: Literal["stub", "real"] = "real"
+    # "auto" = use whichever key is set (Gemini first, then Groq)
+    chat_provider: Literal["auto", "groq", "gemini"] = "auto"
+    # Accepts NYAYA_GROQ_API_KEY or plain GROQ_API_KEY (same name the app's i18n script uses).
+    groq_api_key: Optional[str] = Field(
+        None, validation_alias=AliasChoices("NYAYA_GROQ_API_KEY", "GROQ_API_KEY"))
+    # Accepts NYAYA_GEMINI_API_KEY or plain GEMINI_API_KEY.
+    gemini_api_key: Optional[str] = Field(
+        None, validation_alias=AliasChoices("NYAYA_GEMINI_API_KEY", "GEMINI_API_KEY"))
+    chat_model: Optional[str] = None         # None = provider default (see chat_service.DEFAULT_MODELS)
+    chat_temperature: float = 0.2
+    chat_gemini_thinking: Optional[str] = "minimal"   # Gemini 3.x thinkingLevel; None = model default (slow)
+    chat_timeout_s: float = 20.0
+    chat_max_context_chars: int = 14000      # whole agreement goes in if it fits; otherwise BM25 top-k
+    chat_top_k: int = 8
+    chat_history_turns: int = 6              # previous messages sent to the LLM for follow-up questions
+    chat_rate_limit_per_min: int = 20        # per document, protects the API key
 
 
 settings = Settings()
