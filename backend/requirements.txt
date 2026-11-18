@@ -1,7 +1,9 @@
 --extra-index-url https://download.pytorch.org/whl/cpu
 torch
 transformers
-scikit-learn>=1.5             # A6's baseline half of the risk-classifier ensemble (TF-IDF + LogisticRegression)
+scikit-learn>=1.9             # A6's baseline half of the risk-classifier ensemble (TF-IDF + LogisticRegression).
+                              # >=1.9, not >=1.5: baseline_model.joblib was pickled with 1.9.1 and its
+                              # LogisticRegression fails with AttributeError: 'multi_class' on 1.6.x
 scipy>=1.13                   # sparse hstack for the baseline's word+char TF-IDF features
 joblib>=1.4                   # (de)serialises the saved baseline model
 peft>=0.10                    # A7's LoRA adapter on flan-t5-base

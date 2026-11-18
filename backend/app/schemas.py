@@ -112,14 +112,29 @@ class DocumentState(BaseModel):
     result: Optional[DocumentResult] = None          # present only when status == "done"
 
 
+ChatLanguage = Literal["en", "hi", "gu"]
+ReadingLevel = Literal["teen", "adult", "senior"]
+
+
+class ChatTurn(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str
+
+
 class ChatRequest(BaseModel):
     question: str = Field(min_length=2, max_length=500)
+    # all optional so older app builds that only send {question} keep working
+    language: ChatLanguage = Field("en", description="Language the answer should be written in")
+    history: List[ChatTurn] = Field(default_factory=list, description="Previous turns, oldest first")
+    focus_clause_id: Optional[int] = Field(None, description="Clause the user opened the chat from, if any")
+    reading_level: Optional[ReadingLevel] = None
 
 
 class ChatResponse(BaseModel):
     answer: str
     source_clause_ids: List[int] = Field(description="Clauses the answer was grounded in (shown as citations)")
     ml_mode: Literal["stub", "real"] = "stub"
+    follow_up_questions: List[str] = Field(default_factory=list, description="Suggested next questions")
 
 
 class ErrorBody(BaseModel):

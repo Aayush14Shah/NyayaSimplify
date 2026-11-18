@@ -104,8 +104,9 @@ export default function ClauseDetailScreen() {
     router.push({
       pathname: '/chat' as any,
       params: {
+        // No pre-filled English text: the chat shows a clause banner with one-tap,
+        // translated questions and sends this clause id with every question.
         documentId: currentDocument.id,
-        prefill: `Tell me more about the "${CLAUSE_TYPE_LABELS[clause.clauseType]}" clause (clause ${clause.id})`,
         highlightClauseId: String(clause.id),
       },
     });

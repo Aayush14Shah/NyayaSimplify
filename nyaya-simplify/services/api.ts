@@ -166,14 +166,29 @@ export const api = {
         answer:
           'Based on your rental agreement, the notice period for termination is 7 days, which is significantly shorter than the standard 30-day norm. This is flagged as risky.',
         sourceClauseIds: [2],
+        followUpQuestions: ['Can I negotiate a longer notice period?', 'What happens to my deposit if I leave early?'],
       };
     }
-    const { data } = await apiClient.post<{ answer: string; source_clause_ids: number[] }>(
+    const { data } = await apiClient.post<{
+      answer: string;
+      source_clause_ids: number[];
+      follow_up_questions?: string[];
+    }>(
       `/v1/documents/${request.documentId}/chat`,
-      { question: request.question },
-      { timeout: 60_000 },
+      {
+        question: request.question,
+        language: request.language ?? 'en',
+        history: request.history ?? [],
+        focus_clause_id: request.focusClauseId ?? null,
+        reading_level: request.readingLevel ?? null,
+      },
+      { timeout: 45_000 }, // backend LLM timeout is 20 s (+1 retry)
     );
-    return { answer: data.answer, sourceClauseIds: data.source_clause_ids };
+    return {
+      answer: data.answer,
+      sourceClauseIds: data.source_clause_ids,
+      followUpQuestions: data.follow_up_questions ?? [],
+    };
   },
 
   // ---- Document history ---------------------------------------------------

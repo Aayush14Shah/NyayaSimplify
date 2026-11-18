@@ -429,6 +429,55 @@ const en = {
     'First consultation fees range ₹500–₹3,000 depending on city and seniority. Confirm the fee on the phone before visiting.',
   'checklist.pro_advocate.tip.1':
     'The District Court complex always has a list of authorised advocates with separate panels for Rent Act matters — that is a cheaper and more specialised starting place than a random Google listing.',
+  // Results → Ask AI entry point
+  'results.askAi.title': 'Ask AI',
+  'results.askAi.subtitle': 'Ask any question about this agreement',
+
+  // Chat / Ask AI (R9 + A9)
+  'chat.title': 'Ask about this document',
+  'chat.clausesIndexed': '{count} clauses read',
+  'chat.goBack': 'Go back',
+  'chat.clear': 'Clear chat',
+  'chat.thisAgreement': 'this agreement',
+  'chat.welcome': "Hi! I've read {title} and I'm ready to answer your questions.",
+  'chat.welcomeGeneral':
+    'Ask me anything about this rental agreement — rent, deposit, notice period, risks, repairs, or anything else.',
+  'chat.welcomeClause':
+    'Ask me anything about the "{type}" clause (clause {id}) or the full agreement.',
+  'chat.disclaimer':
+    'Answers are AI-generated from this document only and can be wrong. This is not legal advice.',
+  'chat.suggestionsTitle': 'Try asking about:',
+  'chat.suggest.risky.label': 'What should I watch out for?',
+  'chat.suggest.risky.query':
+    'Which clauses in this agreement are risky for me, and what should I watch out for?',
+  'chat.suggest.deposit.label': 'When do I get my deposit back?',
+  'chat.suggest.deposit.query':
+    'How much is the security deposit, and when and how will it be refunded?',
+  'chat.suggest.evict.label': 'Can the owner ask me to leave quickly?',
+  'chat.suggest.evict.query':
+    'What are the termination and notice period rules? Can the owner ask me to leave quickly?',
+  'chat.suggest.rentHike.label': 'Can the rent be increased?',
+  'chat.suggest.rentHike.query':
+    'Can the rent be increased during this agreement, and by how much?',
+  'chat.followUpsTitle': 'You could also ask:',
+  'chat.basedOn': 'Based on:',
+  'chat.thinking': 'Reading your agreement…',
+  'chat.placeholder': 'Ask a question about this agreement…',
+  'chat.send': 'Send message',
+  'chat.waiting': 'Waiting for response',
+  'chat.error':
+    "Sorry, I couldn't reach the analysis service right now. Please check your connection and try again in a moment.",
+  'chat.rateLimited': "You're asking very fast! Please wait a minute and try again.",
+  'chat.emptyTitle': 'No document selected',
+  'chat.emptyText':
+    'Open a scanned agreement first, then ask questions about its clauses and risks.',
+  'chat.emptyButton': 'Back to Results',
+  'chat.focusLabel': 'Asking about clause {id}: {type}',
+  'chat.focusClear': 'Ask about the whole agreement instead',
+  'chat.clause.explain': 'Explain this clause simply',
+  'chat.clause.risky': 'Is this clause risky for me?',
+  'chat.clause.breach': 'What happens if I break this clause?',
+  'chat.clause.negotiate': 'What should I ask the owner to change?',
 } as const;
 
 export type TranslationKey = keyof typeof en;
@@ -513,6 +562,49 @@ const guTable: Partial<Record<TranslationKey, string>> = {
     'તમારી મુદત માટે જરૂરી નથી (12 મહિનાથી ઓછી) — નોંધણી વૈકલ્પિક છે.',
   'timeline.disclaimer':
     'તારીખો તમે ભરેલા આંકડા અને દર્શાવેલા કાનૂની નિયમ પરથી ગણવામાં આવે છે. આ યાદ અપાવવા માટે છે, કાનૂની નોટિસ નથી.',
+  // Chat / Ask AI
+  'results.askAi.title': 'AI ને પૂછો',
+  'results.askAi.subtitle': 'આ કરાર વિશે કોઈ પણ પ્રશ્ન પૂછો',
+  'chat.title': 'આ દસ્તાવેજ વિશે પૂછો',
+  'chat.clausesIndexed': '{count} કલમો વાંચી',
+  'chat.goBack': 'પાછા જાઓ',
+  'chat.clear': 'ચેટ સાફ કરો',
+  'chat.thisAgreement': 'આ કરાર',
+  'chat.welcome': 'નમસ્તે! મેં {title} વાંચી લીધો છે અને તમારા પ્રશ્નોના જવાબ આપવા તૈયાર છું.',
+  'chat.welcomeGeneral':
+    'આ ભાડા કરાર વિશે કંઈ પણ પૂછો — ભાડું, ડિપોઝિટ, નોટિસ સમયગાળો, જોખમો, સમારકામ કે બીજું કંઈ પણ.',
+  'chat.welcomeClause': '"{type}" કલમ (કલમ {id}) અથવા આખા કરાર વિશે કંઈ પણ પૂછો.',
+  'chat.disclaimer':
+    'જવાબો AI દ્વારા ફક્ત આ દસ્તાવેજમાંથી બનાવેલા છે અને ખોટા હોઈ શકે. આ કાનૂની સલાહ નથી.',
+  'chat.suggestionsTitle': 'આ પૂછી જુઓ:',
+  'chat.suggest.risky.label': 'મારે કઈ બાબતોમાં સાવચેત રહેવું જોઈએ?',
+  'chat.suggest.risky.query':
+    'આ કરારની કઈ કલમો મારા માટે જોખમી છે, અને મારે કઈ બાબતોનું ધ્યાન રાખવું જોઈએ?',
+  'chat.suggest.deposit.label': 'મારી ડિપોઝિટ ક્યારે પાછી મળશે?',
+  'chat.suggest.deposit.query': 'સિક્યોરિટી ડિપોઝિટ કેટલી છે, અને તે ક્યારે અને કેવી રીતે પાછી મળશે?',
+  'chat.suggest.evict.label': 'શું માલિક મને જલ્દી ઘર ખાલી કરવા કહી શકે?',
+  'chat.suggest.evict.query':
+    'કરાર રદ કરવાના અને નોટિસ સમયગાળાના નિયમો શું છે? શું માલિક મને જલ્દી ઘર ખાલી કરવા કહી શકે?',
+  'chat.suggest.rentHike.label': 'શું ભાડું વધારી શકાય?',
+  'chat.suggest.rentHike.query': 'શું આ કરાર દરમિયાન ભાડું વધારી શકાય, અને કેટલું?',
+  'chat.followUpsTitle': 'તમે આ પણ પૂછી શકો:',
+  'chat.basedOn': 'આના આધારે:',
+  'chat.thinking': 'તમારો કરાર વાંચી રહ્યા છીએ…',
+  'chat.placeholder': 'આ કરાર વિશે પ્રશ્ન પૂછો…',
+  'chat.send': 'સંદેશ મોકલો',
+  'chat.waiting': 'જવાબની રાહ',
+  'chat.error':
+    'માફ કરશો, અત્યારે સેવા સાથે જોડાઈ શકાયું નથી. કૃપા કરીને તમારું ઇન્ટરનેટ તપાસો અને થોડી વાર પછી ફરી પ્રયાસ કરો.',
+  'chat.rateLimited': 'તમે બહુ ઝડપથી પૂછી રહ્યા છો! કૃપા કરીને એક મિનિટ રાહ જોઈને ફરી પ્રયાસ કરો.',
+  'chat.emptyTitle': 'કોઈ દસ્તાવેજ પસંદ કર્યો નથી',
+  'chat.emptyText': 'પહેલા સ્કેન કરેલો કરાર ખોલો, પછી તેની કલમો અને જોખમો વિશે પૂછો.',
+  'chat.emptyButton': 'પરિણામો પર પાછા જાઓ',
+  'chat.focusLabel': 'કલમ {id} વિશે પૂછી રહ્યા છો: {type}',
+  'chat.focusClear': 'તેના બદલે આખા કરાર વિશે પૂછો',
+  'chat.clause.explain': 'આ કલમ સરળ ભાષામાં સમજાવો',
+  'chat.clause.risky': 'શું આ કલમ મારા માટે જોખમી છે?',
+  'chat.clause.breach': 'જો હું આ કલમનો ભંગ કરું તો શું થાય?',
+  'chat.clause.negotiate': 'મારે માલિકને શું બદલવા કહેવું જોઈએ?',
 };
 
 const hiTable: Partial<Record<TranslationKey, string>> = {
@@ -593,6 +685,49 @@ const hiTable: Partial<Record<TranslationKey, string>> = {
     'आपकी अवधि के लिए ज़रूरी नहीं (12 महीने से कम) — पंजीकरण वैकल्पिक है।',
   'timeline.disclaimer':
     'तारीखें आपके भरे आँकड़ों और दिखाए गए कानूनी नियम से निकाली जाती हैं। ये याद दिलाने के लिए हैं, कानूनी नोटिस नहीं।',
+  // Chat / Ask AI
+  'results.askAi.title': 'AI से पूछें',
+  'results.askAi.subtitle': 'इस अनुबंध के बारे में कोई भी सवाल पूछें',
+  'chat.title': 'इस दस्तावेज़ के बारे में पूछें',
+  'chat.clausesIndexed': '{count} शर्तें पढ़ी गईं',
+  'chat.goBack': 'वापस जाएँ',
+  'chat.clear': 'चैट साफ़ करें',
+  'chat.thisAgreement': 'यह अनुबंध',
+  'chat.welcome': 'नमस्ते! मैंने {title} पढ़ लिया है और आपके सवालों के जवाब देने के लिए तैयार हूँ।',
+  'chat.welcomeGeneral':
+    'इस किराया अनुबंध के बारे में कुछ भी पूछें — किराया, जमा राशि, नोटिस अवधि, जोखिम, मरम्मत या कुछ और।',
+  'chat.welcomeClause': '"{type}" शर्त (शर्त {id}) या पूरे अनुबंध के बारे में कुछ भी पूछें।',
+  'chat.disclaimer':
+    'जवाब AI द्वारा केवल इसी दस्तावेज़ से बनाए गए हैं और गलत हो सकते हैं। यह कानूनी सलाह नहीं है।',
+  'chat.suggestionsTitle': 'ये पूछकर देखें:',
+  'chat.suggest.risky.label': 'मुझे किन बातों से सावधान रहना चाहिए?',
+  'chat.suggest.risky.query':
+    'इस अनुबंध की कौन-सी शर्तें मेरे लिए जोखिम भरी हैं, और मुझे किन बातों का ध्यान रखना चाहिए?',
+  'chat.suggest.deposit.label': 'मेरी जमा राशि कब वापस मिलेगी?',
+  'chat.suggest.deposit.query': 'सिक्योरिटी डिपॉज़िट कितना है, और यह कब और कैसे वापस मिलेगा?',
+  'chat.suggest.evict.label': 'क्या मालिक मुझे जल्दी घर खाली करने को कह सकता है?',
+  'chat.suggest.evict.query':
+    'अनुबंध खत्म करने और नोटिस अवधि के नियम क्या हैं? क्या मालिक मुझे जल्दी घर खाली करने को कह सकता है?',
+  'chat.suggest.rentHike.label': 'क्या किराया बढ़ाया जा सकता है?',
+  'chat.suggest.rentHike.query': 'क्या इस अनुबंध के दौरान किराया बढ़ाया जा सकता है, और कितना?',
+  'chat.followUpsTitle': 'आप यह भी पूछ सकते हैं:',
+  'chat.basedOn': 'इन पर आधारित:',
+  'chat.thinking': 'आपका अनुबंध पढ़ रहे हैं…',
+  'chat.placeholder': 'इस अनुबंध के बारे में सवाल पूछें…',
+  'chat.send': 'संदेश भेजें',
+  'chat.waiting': 'जवाब का इंतज़ार',
+  'chat.error':
+    'माफ़ कीजिए, अभी सेवा से जुड़ नहीं पाए। कृपया अपना इंटरनेट कनेक्शन जाँचें और थोड़ी देर बाद फिर कोशिश करें।',
+  'chat.rateLimited': 'आप बहुत तेज़ी से पूछ रहे हैं! कृपया एक मिनट रुककर फिर कोशिश करें।',
+  'chat.emptyTitle': 'कोई दस्तावेज़ नहीं चुना गया',
+  'chat.emptyText': 'पहले कोई स्कैन किया हुआ अनुबंध खोलें, फिर उसकी शर्तों और जोखिमों के बारे में पूछें।',
+  'chat.emptyButton': 'नतीजों पर वापस जाएँ',
+  'chat.focusLabel': 'शर्त {id} के बारे में पूछ रहे हैं: {type}',
+  'chat.focusClear': 'इसके बजाय पूरे अनुबंध के बारे में पूछें',
+  'chat.clause.explain': 'इस शर्त को आसान भाषा में समझाएँ',
+  'chat.clause.risky': 'क्या यह शर्त मेरे लिए जोखिम भरी है?',
+  'chat.clause.breach': 'अगर मैं यह शर्त तोड़ूँ तो क्या होगा?',
+  'chat.clause.negotiate': 'मुझे मालिक से क्या बदलने को कहना चाहिए?',
 };
 
 export const TRANSLATIONS: Record<LocaleCode, Record<TranslationKey, string>> = {

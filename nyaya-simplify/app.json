@@ -52,7 +52,7 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Allow NyayaSimplify to use your location to list nearby police stations for tenant verification."
+          "locationWhenInUsePermission": "Allow NyayaSimplify to use your location to list nearby police stations for tenant verification and courts / notaries for notarising your agreement."
         }
       ],
       [

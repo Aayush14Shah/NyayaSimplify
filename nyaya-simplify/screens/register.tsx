@@ -12,6 +12,9 @@
 //     journey checklist.
 //   • Hand off office lookups to Google Maps, because no official notary /
 //     SRO / police-station API exists. No invented addresses.
+//   • "Find a notary near me": Google Maps search centred on the user (live
+//     listings) + an OpenStreetMap list of the courts / registrar offices where
+//     notaries practise, labelled as such — individual notaries are rarely on OSM.
 // ---------------------------------------------------------------------------
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -43,12 +46,17 @@ import {
   OFFICIAL_PORTALS,
   OFFICE_KINDS,
   OSM_ATTRIBUTION,
+  SNAPSHOT_DATE,
+  inSnapshotArea,
   STEP_PORTAL_ACTIONS,
   fetchNearbyPoliceStations,
+  fetchNotaryHubs,
   mapsCoordUrl,
+  mapsSearchNearUrl,
   mapsSearchUrl,
   officeQuery,
   type NearbyPlace,
+  type NotaryHubKind,
 } from '@/constants/officeDirectory';
 import {
   MANDATORY_REGISTRATION_MONTHS,
@@ -58,6 +66,27 @@ import {
 } from '@/constants/registerRules';
 import { useAppContext } from '@/contexts/AppContext';
 import { useTranslation } from '@/i18n';
+
+const HUB_LABEL: Record<NotaryHubKind, string> = {
+  notary: 'Notary',
+  court: 'Court complex — notaries usually nearby',
+  office: 'Govt. office — notaries often nearby',
+};
+
+const HUB_ICON: Record<NotaryHubKind, 'ribbon-outline' | 'business-outline' | 'library-outline'> = {
+  notary: 'ribbon-outline',
+  court: 'library-outline',
+  office: 'business-outline',
+};
+
+const NOTARY_TIPS = [
+  'The final agreement printed on stamp paper / e-stamp of the right value — pay stamp duty first.',
+  'Landlord and tenant both present, each with original photo ID (Aadhaar / PAN) plus a photocopy.',
+  'Witnesses with their ID, if your agreement has witness lines.',
+  'Do not pre-sign: sign every page in front of the notary.',
+  'Check the notary’s seal, signature and register serial number on the document, and take a fee receipt.',
+  'Notarising does not replace registration — a lease of 12 months or more must still be registered.',
+];
 
 export default function RegisterScreen() {
   const router = useRouter();
@@ -98,28 +127,91 @@ export default function RegisterScreen() {
     'idle' | 'loading' | 'ready' | 'empty' | 'denied' | 'error'
   >('idle');
 
+  // One location fix shared by the police and notary lookups, so the second
+  // search neither re-prompts nor waits for GPS again. Reused for 5 minutes.
+  const coordsRef = useRef<{ lat: number; lon: number; at: number } | null>(null);
+  const getCoords = async (): Promise<{ lat: number; lon: number } | null> => {
+    const cached = coordsRef.current;
+    if (cached && Date.now() - cached.at < 5 * 60_000) return cached;
+    const { status } = await Location.requestForegroundPermissionsAsync();
+    if (status !== 'granted') return null;
+    const pos = await Location.getCurrentPositionAsync({
+      accuracy: Location.Accuracy.Balanced,
+    });
+    coordsRef.current = {
+      lat: pos.coords.latitude,
+      lon: pos.coords.longitude,
+      at: Date.now(),
+    };
+    return coordsRef.current;
+  };
+
+  // Results inside Gujarat come from the bundled snapshot; outside, from live OSM.
+  const placesSourceNote = () => {
+    const c = coordsRef.current;
+    return c && !inSnapshotArea(c.lat, c.lon)
+      ? 'live'
+      : `offline snapshot ${SNAPSHOT_DATE}`;
+  };
+
   const findNearbyStations = async () => {
     setStationsState('loading');
     try {
-      const { status } = await Location.requestForegroundPermissionsAsync();
-      if (status !== 'granted') {
+      const coords = await getCoords();
+      if (!coords) {
         setStations([]);
         setStationsState('denied');
         return;
       }
-      const pos = await Location.getCurrentPositionAsync({
-        accuracy: Location.Accuracy.Balanced,
-      });
-      const found = await fetchNearbyPoliceStations(
-        pos.coords.latitude,
-        pos.coords.longitude,
-      );
+      const found = await fetchNearbyPoliceStations(coords.lat, coords.lon);
       setStations(found);
       setStationsState(found.length > 0 ? 'ready' : 'empty');
     } catch {
       setStations([]);
       setStationsState('error');
     }
+  };
+
+  // ---- Notary near me: Google Maps around the user + OSM "notary hubs" -------
+  // Individual notaries are rarely on OpenStreetMap in India, so the primary
+  // action is a Google Maps search centred on the user; the OSM list shows the
+  // courts / registrar offices where notaries actually sit.
+  const [notaryCoords, setNotaryCoords] = useState<{ lat: number; lon: number } | null>(null);
+  const [hubs, setHubs] = useState<NearbyPlace[]>([]);
+  const [hubsState, setHubsState] = useState<
+    'idle' | 'loading' | 'ready' | 'empty' | 'denied' | 'error'
+  >('idle');
+
+  const findNotaries = async () => {
+    setHubsState('loading');
+    let coords: { lat: number; lon: number } | null = null;
+    try {
+      coords = await getCoords();
+    } catch {
+      coords = null;
+    }
+    if (!coords) {
+      setNotaryCoords(null);
+      setHubs([]);
+      setHubsState('denied');
+      return;
+    }
+    setNotaryCoords(coords); // the Maps button works even if OSM is down
+    try {
+      const found = await fetchNotaryHubs(coords.lat, coords.lon);
+      setHubs(found);
+      setHubsState(found.length > 0 ? 'ready' : 'empty');
+    } catch {
+      setHubs([]);
+      setHubsState('error');
+    }
+  };
+
+  const openNotaryMaps = () => {
+    const url = notaryCoords
+      ? mapsSearchNearUrl('notary', notaryCoords.lat, notaryCoords.lon)
+      : mapsSearchUrl(officeQuery('notary', district));
+    Linking.openURL(url).catch(() => {});
   };
 
   // ---- Roll-up: which items gate each Phase-4 step -------------------------
@@ -603,8 +695,9 @@ export default function RegisterScreen() {
           <View style={styles.nearbyBlock}>
             <Text style={styles.nearbyTitle}>Nearby police stations</Text>
             <Text style={styles.nearbySub}>
-              A live list from OpenStreetMap. File at the station that covers
-              your flat — jurisdiction, not distance, decides.
+              From OpenStreetMap, built into the app — instant and works
+              offline in Gujarat. File at the station that covers your flat —
+              jurisdiction, not distance, decides.
             </Text>
 
             <PressableScale
@@ -630,6 +723,37 @@ export default function RegisterScreen() {
               </Text>
             </PressableScale>
 
+            {/* Google Maps has every station; the OSM list below is the instant extra */}
+            {stationsState !== 'idle' && stationsState !== 'loading' ? (
+              <PressableScale
+                scaleTo={0.98}
+                style={styles.notaryMapsButton}
+                onPress={() => {
+                  const c = coordsRef.current;
+                  Linking.openURL(
+                    c && stationsState !== 'denied'
+                      ? mapsSearchNearUrl('police station', c.lat, c.lon)
+                      : mapsSearchUrl(officeQuery('police', district)),
+                  ).catch(() => {});
+                }}
+                accessibilityRole="link"
+                accessibilityLabel="Open all police stations around you in Google Maps"
+              >
+                <Ionicons name="map-outline" size={16} color={Colors.primaryDark} />
+                <View style={styles.stationBody}>
+                  <Text style={styles.notaryMapsTitle}>
+                    {stationsState === 'denied'
+                      ? `Search police stations${district ? ` in ${district}` : ' in Gujarat'} on Google Maps`
+                      : 'See all police stations around you on Google Maps'}
+                  </Text>
+                  <Text style={styles.stationMeta}>
+                    Most complete list, with phone numbers and directions
+                  </Text>
+                </View>
+                <Ionicons name="open-outline" size={15} color={Colors.primaryDark} />
+              </PressableScale>
+            ) : null}
+
             {stationsState === 'denied' ||
             stationsState === 'error' ||
             stationsState === 'empty' ? (
@@ -637,13 +761,15 @@ export default function RegisterScreen() {
                 {stationsState === 'denied'
                   ? 'Location permission denied. '
                   : stationsState === 'error'
-                    ? 'Could not reach OpenStreetMap. '
-                    : 'OpenStreetMap has no station mapped within 5 km. '}
-                Google Maps is more complete here — use the “Police station” row
-                above instead.
+                    ? 'You are outside Gujarat and the live OpenStreetMap service did not respond. '
+                    : 'OpenStreetMap has no station mapped near you. '}
+                Use the Google Maps button above for the full list.
               </Text>
             ) : null}
 
+            {stations.length > 0 ? (
+              <Text style={styles.hubHeading}>Mapped on OpenStreetMap near you</Text>
+            ) : null}
             {stations.map((place) => (
               <PressableScale
                 key={place.id}
@@ -681,14 +807,160 @@ export default function RegisterScreen() {
             ))}
 
             {stations.length > 0 ? (
-              <Text style={styles.osmCredit}>{OSM_ATTRIBUTION}</Text>
+              <Text style={styles.osmCredit}>
+                {OSM_ATTRIBUTION} · {placesSourceNote()}
+              </Text>
             ) : null}
           </View>
 
+          {/* ---- Find a notary near me (Maps + OSM notary hubs) ---- */}
+          <View style={styles.nearbyBlock}>
+            <Text style={styles.nearbyTitle}>Find a notary near me</Text>
+            <Text style={styles.nearbySub}>
+              Notaries are rarely mapped individually, so we search Google Maps
+              around you and list the courts and registrar offices where
+              notaries usually sit.
+            </Text>
+
+            <PressableScale
+              scaleTo={0.98}
+              style={styles.nearbyButton}
+              onPress={findNotaries}
+              disabled={hubsState === 'loading'}
+              accessibilityRole="button"
+              accessibilityLabel="Find notaries near me"
+              accessibilityState={{ disabled: hubsState === 'loading' }}
+            >
+              {hubsState === 'loading' ? (
+                <ActivityIndicator size="small" color="#FFFFFF" />
+              ) : (
+                <Ionicons name="locate-outline" size={16} color="#FFFFFF" />
+              )}
+              <Text style={styles.nearbyButtonText}>
+                {hubsState === 'loading'
+                  ? 'Locating…'
+                  : hubsState === 'idle'
+                    ? 'Find notaries near me'
+                    : 'Search again'}
+              </Text>
+            </PressableScale>
+
+            {/* Primary result: Google Maps has the actual notary listings */}
+            {hubsState !== 'idle' && hubsState !== 'loading' ? (
+              <PressableScale
+                scaleTo={0.98}
+                style={styles.notaryMapsButton}
+                onPress={openNotaryMaps}
+                accessibilityRole="link"
+                accessibilityLabel={
+                  notaryCoords
+                    ? 'Open notaries around your location in Google Maps'
+                    : `Search Google Maps for notaries${district ? ` in ${district}` : ' in Gujarat'}`
+                }
+              >
+                <Ionicons name="map-outline" size={16} color={Colors.primaryDark} />
+                <View style={styles.stationBody}>
+                  <Text style={styles.notaryMapsTitle}>
+                    {notaryCoords
+                      ? 'See notaries around you on Google Maps'
+                      : `Search notaries${district ? ` in ${district}` : ' in Gujarat'} on Google Maps`}
+                  </Text>
+                  <Text style={styles.stationMeta}>
+                    Live listings with phone numbers, hours and reviews
+                  </Text>
+                </View>
+                <Ionicons name="open-outline" size={15} color={Colors.primaryDark} />
+              </PressableScale>
+            ) : null}
+
+            {hubsState === 'denied' || hubsState === 'error' || hubsState === 'empty' ? (
+              <Text style={styles.nearbyNote}>
+                {hubsState === 'denied'
+                  ? 'Location permission denied, so we can only search by district (pick one above). '
+                  : hubsState === 'error'
+                    ? 'You are outside Gujarat and the live OpenStreetMap service did not respond. '
+                    : 'OpenStreetMap has no court or registrar office mapped near you. '}
+                Google Maps above is the most complete source.
+              </Text>
+            ) : null}
+
+            {hubs.length > 0 ? (
+              <Text style={styles.hubHeading}>Where notaries usually sit</Text>
+            ) : null}
+            {hubs.map((place) => (
+              <PressableScale
+                key={place.id}
+                scaleTo={0.98}
+                style={styles.stationRow}
+                onPress={() =>
+                  Linking.openURL(mapsCoordUrl(place.lat, place.lon)).catch(() => {})
+                }
+                accessibilityRole="link"
+                accessibilityLabel={`${place.name}, ${HUB_LABEL[place.hubKind ?? 'office']}, ${place.distanceKm.toFixed(
+                  1,
+                )} kilometres away. Open in Google Maps.`}
+              >
+                <Ionicons
+                  name={HUB_ICON[place.hubKind ?? 'office']}
+                  size={16}
+                  color={Colors.primary}
+                />
+                <View style={styles.stationBody}>
+                  <Text style={styles.stationName} numberOfLines={2}>
+                    {place.name}
+                  </Text>
+                  <Text style={styles.stationMeta}>
+                    {HUB_LABEL[place.hubKind ?? 'office']} ·{' '}
+                    {place.distanceKm.toFixed(1)} km away · straight-line
+                  </Text>
+                </View>
+                <Ionicons name="navigate-outline" size={15} color={Colors.primaryDark} />
+              </PressableScale>
+            ))}
+            {hubs.length > 0 ? (
+              <Text style={styles.osmCredit}>
+                {OSM_ATTRIBUTION} · {placesSourceNote()}
+              </Text>
+            ) : null}
+
+            {/* What to carry — the useful part regardless of which notary */}
+            <View style={styles.notaryTips}>
+              <Text style={styles.notaryTipsTitle}>Before you go to the notary</Text>
+              {NOTARY_TIPS.map((tip) => (
+                <View key={tip} style={styles.notaryTipRow}>
+                  <Text style={styles.notaryTipBullet}>•</Text>
+                  <Text style={styles.notaryTipText}>{tip}</Text>
+                </View>
+              ))}
+            </View>
+
+            <View style={styles.portalRow}>
+              <PressableScale
+                style={styles.portalLink}
+                onPress={() =>
+                  Linking.openURL(OFFICIAL_PORTALS.notaryPortal.url).catch(() => {})
+                }
+                accessibilityRole="link"
+                accessibilityLabel={`${OFFICIAL_PORTALS.notaryPortal.label}. Official reference, not a search directory.`}
+              >
+                <Ionicons name="link-outline" size={14} color={Colors.primary} />
+                <Text style={styles.portalLinkText}>
+                  {OFFICIAL_PORTALS.notaryPortal.label}
+                </Text>
+              </PressableScale>
+            </View>
+            <Text style={styles.nearbyNote}>
+              The official portal is where notaries are appointed under the
+              Notaries Act, 1952. It is a reference, not a “near me” search.
+            </Text>
+          </View>
+
           <Text style={styles.officeDisclaimer}>
-            There is no official public registry of notaries in India, so we do
-            not list addresses we cannot verify. Google Maps holds the live
-            details; we hand you over rather than guess.
+            There is no official public directory of notaries with locations in
+            India, so we never invent addresses. Google Maps holds the live
+            listings; the court and office list comes from OpenStreetMap and
+            shows where notaries usually practise, not individual notaries
+            (unless marked “Notary”).
           </Text>
         </View>
 
@@ -1143,6 +1415,55 @@ const styles = StyleSheet.create({
     marginTop: Spacing.sm,
     fontSize: 10,
     color: Colors.textLight,
+  },
+
+  // Find a notary near me
+  notaryMapsButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    marginTop: Spacing.sm,
+    padding: Spacing.sm + 2,
+    borderRadius: BorderRadius.md,
+    borderWidth: 1,
+    borderColor: `${Colors.primary}40`,
+    backgroundColor: Colors.primarySoft,
+  },
+  notaryMapsTitle: {
+    fontSize: FontSize.sm,
+    fontWeight: '700',
+    color: Colors.primaryDark,
+  },
+  hubHeading: {
+    marginTop: Spacing.md,
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 0.3,
+    textTransform: 'uppercase',
+    color: Colors.textSecondary,
+  },
+  notaryTips: {
+    marginTop: Spacing.md,
+    padding: Spacing.sm + 2,
+    borderRadius: BorderRadius.md,
+    backgroundColor: Colors.background,
+    borderWidth: 1,
+    borderColor: Colors.divider,
+    gap: 4,
+  },
+  notaryTipsTitle: {
+    fontSize: FontSize.xs,
+    fontWeight: '700',
+    color: Colors.text,
+    marginBottom: 2,
+  },
+  notaryTipRow: { flexDirection: 'row', gap: 6 },
+  notaryTipBullet: { fontSize: FontSize.xs, color: Colors.primary, lineHeight: 17 },
+  notaryTipText: {
+    flex: 1,
+    fontSize: FontSize.xs,
+    lineHeight: 17,
+    color: Colors.textSecondary,
   },
 
   portalRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm, marginTop: Spacing.sm },

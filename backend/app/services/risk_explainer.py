@@ -63,7 +63,9 @@ def load() -> None:
         from transformers import AutoModelForSeq2SeqLM, AutoTokenizer
 
         d = model_dir()
-        tok = AutoTokenizer.from_pretrained(d)  # adapter folder also carries the tokenizer (see a7b_train.py)
+        # extra_special_tokens={} - see simplifier.load(): same legacy list-format field in this
+        # adapter's tokenizer_config.json, rejected by transformers 4.57.
+        tok = AutoTokenizer.from_pretrained(d, extra_special_tokens={})  # adapter also carries the tokenizer (see a7b_train.py)
         base = AutoModelForSeq2SeqLM.from_pretrained(settings.risk_explainer_base_model)
         model = PeftModel.from_pretrained(base, d)
         device = "cuda" if torch.cuda.is_available() else "cpu"

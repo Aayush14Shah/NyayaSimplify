@@ -110,11 +110,19 @@ export interface ProcessingResult {
 export interface ChatRequest {
   documentId: string;
   question: string;
+  /** Language the answer should come back in (the app's current locale). */
+  language?: 'en' | 'hi' | 'gu';
+  /** Previous turns, oldest first, so follow-up questions have context. */
+  history?: { role: ChatMessageRole; content: string }[];
+  /** Clause the user opened the chat from (Clause Detail → "Ask about this"). */
+  focusClauseId?: number;
+  readingLevel?: ComprehensionLevel;
 }
 
 export interface ChatResponse {
   answer: string;
   sourceClauseIds: number[];
+  followUpQuestions?: string[];
 }
 
 /** A single message in the document Q&A chat (R9) */
@@ -126,5 +134,6 @@ export interface ChatMessage {
   content: string;
   timestamp: string;
   sourceClauseIds?: number[];
+  followUpQuestions?: string[];
   isLoading?: boolean;
 }
