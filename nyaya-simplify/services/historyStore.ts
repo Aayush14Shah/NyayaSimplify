@@ -115,12 +115,26 @@ export async function saveHistoryEnabled(enabled: boolean): Promise<void> {
   }
 }
 
+/** 2026-11-18 -> 18-11-2026 (Indian day-first order, no locale data needed). */
+export function formatDate(isoDate: string): string {
+  const [y, m, d] = isoDate.split('-');
+  return y && m && d ? `${d}-${m}-${y}` : isoDate;
+}
+
 // ---- Journey checklist (R8) — only the ticked step ids, never document data ----
 const JOURNEY_KEY = 'nyayasimplify.journey.v1';
+
+/** The agreement the journey checklist is tracking (shown on Home / Checklist). */
+export interface JourneyAgreement {
+  id: string;
+  title: string;
+  scanDate: string;
+}
 
 export interface SavedJourney {
   doneStepIds: string[];
   docTracker: Record<string, true>;
+  agreement: JourneyAgreement | null;
 }
 
 export async function loadJourney(): Promise<SavedJourney | null> {
@@ -131,6 +145,7 @@ export async function loadJourney(): Promise<SavedJourney | null> {
     return {
       doneStepIds: Array.isArray(v?.doneStepIds) ? v.doneStepIds : [],
       docTracker: v?.docTracker && typeof v.docTracker === 'object' ? v.docTracker : {},
+      agreement: v?.agreement && typeof v.agreement.id === 'string' ? v.agreement : null,
     };
   } catch {
     return null;

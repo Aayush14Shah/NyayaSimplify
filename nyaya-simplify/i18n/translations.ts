@@ -460,6 +460,27 @@ const en = {
   'settings.saveHistoryDesc': 'Reopen past analyses from the History tab. Keeps the latest 20.',
   'settings.deleteHistory': 'Delete saved agreements ({count})',
   'chat.expired': 'This saved agreement is no longer on the analysis server (it forgets documents for privacy). Scan it again to ask questions — everything else on this screen still works.',
+  // R8 Journey <-> agreement link
+  'journey.forAgreement': 'For: {title} · {date}',
+  'journey.newAgreement': 'New agreement',
+  'journey.newTitle': 'Start a new agreement?',
+  'journey.newBody': 'Your checklist is tracking “{title}” ({done} of {total} steps done). Scanning a new agreement starts a fresh checklist. The old analysis stays in History.',
+  'journey.continueCurrent': 'Continue current',
+  'journey.scanNew': 'Scan new',
+  'checklist.trackingTitle': 'This checklist is for',
+  'checklist.scannedOn': 'Scanned {date}',
+  'checklist.openAgreement': 'Open agreement',
+  'checklist.noAgreement': 'No agreement yet. Scan your rental agreement to start this checklist.',
+  'history.trackingBadge': 'Checklist',
+  // R8 Journey card + property type
+  'journey.inProgressFor': 'In progress: {title}',
+  'journey.completedFor': 'Completed: {title}',
+  'journey.scannedLeft': 'Scanned {date} · {left} steps left',
+  'journey.scannedOnly': 'Scanned {date}',
+  'journey.continue': 'Continue',
+  'journey.scanNewDoc': 'Scan new document',
+  'documents.residentialHint': 'Home, flat, PG',
+  'documents.commercialHint': 'Shop, office, godown',
 } as const;
 
 export type TranslationKey = keyof typeof en;
@@ -614,6 +635,27 @@ const guTable: Partial<Record<TranslationKey, string>> = {
   'settings.saveHistoryDesc': 'ઇતિહાસ ટેબમાંથી જૂના વિશ્લેષણ ફરી ખોલો. છેલ્લા 20 સચવાય છે.',
   'settings.deleteHistory': 'સાચવેલા કરારો કાઢી નાખો ({count})',
   'chat.expired': 'આ સાચવેલો કરાર હવે વિશ્લેષણ સર્વર પર નથી (ગોપનીયતા માટે સર્વર દસ્તાવેજો ભૂલી જાય છે). પ્રશ્નો પૂછવા માટે તેને ફરી સ્કેન કરો — બાકીનું બધું પહેલાની જેમ ચાલે છે.',
+  // R8 Journey <-> agreement link
+  'journey.forAgreement': 'આ માટે: {title} · {date}',
+  'journey.newAgreement': 'નવો કરાર',
+  'journey.newTitle': 'નવો કરાર શરૂ કરવો છે?',
+  'journey.newBody': 'તમારું ચેકલિસ્ટ “{title}” માટે ચાલુ છે ({total} માંથી {done} પગલાં પૂરાં). નવો કરાર સ્કેન કરવાથી નવું ચેકલિસ્ટ શરૂ થશે. જૂનું વિશ્લેષણ ઇતિહાસમાં રહેશે.',
+  'journey.continueCurrent': 'ચાલુ કરાર ચાલુ રાખો',
+  'journey.scanNew': 'નવો સ્કેન કરો',
+  'checklist.trackingTitle': 'આ ચેકલિસ્ટ આ કરાર માટે છે',
+  'checklist.scannedOn': 'સ્કેન કર્યો: {date}',
+  'checklist.openAgreement': 'કરાર ખોલો',
+  'checklist.noAgreement': 'હજી કોઈ કરાર નથી. આ ચેકલિસ્ટ શરૂ કરવા તમારો ભાડા કરાર સ્કેન કરો.',
+  'history.trackingBadge': 'ચેકલિસ્ટ',
+  // R8 Journey card + property type
+  'journey.inProgressFor': 'ચાલુ છે: {title}',
+  'journey.completedFor': 'પૂર્ણ: {title}',
+  'journey.scannedLeft': 'સ્કેન: {date} · {left} પગલાં બાકી',
+  'journey.scannedOnly': 'સ્કેન: {date}',
+  'journey.continue': 'ચાલુ રાખો',
+  'journey.scanNewDoc': 'નવો દસ્તાવેજ સ્કેન કરો',
+  'documents.residentialHint': 'ઘર, ફ્લેટ, PG',
+  'documents.commercialHint': 'દુકાન, ઓફિસ, ગોડાઉન',
 };
 
 const hiTable: Partial<Record<TranslationKey, string>> = {
@@ -764,6 +806,27 @@ const hiTable: Partial<Record<TranslationKey, string>> = {
   'settings.saveHistoryDesc': 'इतिहास टैब से पुराने विश्लेषण फिर खोलें। आख़िरी 20 सेव रहते हैं।',
   'settings.deleteHistory': 'सेव किए अनुबंध हटाएँ ({count})',
   'chat.expired': 'यह सेव किया अनुबंध अब विश्लेषण सर्वर पर नहीं है (गोपनीयता के लिए सर्वर दस्तावेज़ भूल जाता है)। सवाल पूछने के लिए इसे फिर से स्कैन करें — बाकी सब पहले जैसा काम करता है।',
+  // R8 Journey <-> agreement link
+  'journey.forAgreement': 'इसके लिए: {title} · {date}',
+  'journey.newAgreement': 'नया अनुबंध',
+  'journey.newTitle': 'नया अनुबंध शुरू करें?',
+  'journey.newBody': 'आपकी चेकलिस्ट “{title}” के लिए चल रही है ({total} में से {done} चरण पूरे)। नया अनुबंध स्कैन करने पर नई चेकलिस्ट शुरू होगी। पुराना विश्लेषण इतिहास में रहेगा।',
+  'journey.continueCurrent': 'मौजूदा जारी रखें',
+  'journey.scanNew': 'नया स्कैन करें',
+  'checklist.trackingTitle': 'यह चेकलिस्ट इस अनुबंध के लिए है',
+  'checklist.scannedOn': 'स्कैन किया: {date}',
+  'checklist.openAgreement': 'अनुबंध खोलें',
+  'checklist.noAgreement': 'अभी कोई अनुबंध नहीं है। यह चेकलिस्ट शुरू करने के लिए अपना किराया अनुबंध स्कैन करें।',
+  'history.trackingBadge': 'चेकलिस्ट',
+  // R8 Journey card + property type
+  'journey.inProgressFor': 'जारी है: {title}',
+  'journey.completedFor': 'पूरा हुआ: {title}',
+  'journey.scannedLeft': 'स्कैन: {date} · {left} चरण बाकी',
+  'journey.scannedOnly': 'स्कैन: {date}',
+  'journey.continue': 'जारी रखें',
+  'journey.scanNewDoc': 'नया दस्तावेज़ स्कैन करें',
+  'documents.residentialHint': 'घर, फ्लैट, PG',
+  'documents.commercialHint': 'दुकान, ऑफिस, गोदाम',
 };
 
 export const TRANSLATIONS: Record<LocaleCode, Record<TranslationKey, string>> = {

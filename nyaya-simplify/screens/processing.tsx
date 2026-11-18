@@ -132,7 +132,7 @@ export default function ProcessingScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { documentId } = useLocalSearchParams<{ documentId?: string }>();
-  const { setCurrentDocument, saveToHistory, completeJourneyPhase } = useAppContext();
+  const { setCurrentDocument, saveToHistory, beginJourneyFor } = useAppContext();
 
   const [progress, setProgress] = useState(0); // completed steps (0..TOTAL)
   const [result, setResult] = useState<ProcessingResult | null>(null);
@@ -199,11 +199,11 @@ export default function ProcessingScreen() {
     setCurrentDocument(doc);
     // R10 — keep the finished analysis on this phone only (History tab).
     saveToHistory(doc);
-    // R8 — the scan/upload has genuinely finished, so advance the global
-    // journey checklist past "Scan & Capture" automatically.
-    completeJourneyPhase('phase_scan');
+    // R8 — the scan/upload has genuinely finished: the checklist now tracks THIS
+    // agreement (a different agreement starts fresh) and "Scan & Capture" is ticked.
+    beginJourneyFor(doc);
     router.replace('/results');
-  }, [result, progress, router, setCurrentDocument, saveToHistory, completeJourneyPhase]);
+  }, [result, progress, router, setCurrentDocument, saveToHistory, beginJourneyFor]);
 
   // ---- Animate progress bar + hero -------------------------------------
   useEffect(() => {

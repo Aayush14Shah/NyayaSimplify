@@ -14,7 +14,6 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
-import { JourneyProgressBar } from '@/components/JourneyProgressBar';
 import { Colors, FontSize, Spacing, BorderRadius } from '@/constants/theme';
 import { useAppContext } from '@/contexts/AppContext';
 import { useTranslation } from '@/i18n';
@@ -59,9 +58,6 @@ export default function SettingsScreen() {
       contentContainerStyle={styles.content}
       showsVerticalScrollIndicator={false}
     >
-      {/* ---- R8 live journey bar ---- */}
-      <JourneyProgressBar style={styles.journeySpacing} />
-
       {/* ---- Language ---- */}
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>{t('settings.language')}</Text>
@@ -170,14 +166,6 @@ export default function SettingsScreen() {
           <Text style={styles.infoText}>{t('settings.disclaimerBody')}</Text>
         </View>
       </View>
-
-      {/* ---- Feedback ---- */}
-      <View style={styles.section}>
-        <TouchableOpacity style={styles.feedbackButton} activeOpacity={0.7}>
-          <Ionicons name="mail-outline" size={20} color={Colors.primary} />
-          <Text style={styles.feedbackText}>{t('settings.feedback')}</Text>
-        </TouchableOpacity>
-      </View>
     </ScrollView>
   );
 }
@@ -196,9 +184,6 @@ const styles = StyleSheet.create({
   },
 
   // R8 live journey bar
-  journeySpacing: {
-    marginBottom: Spacing.lg,
-  },
 
   // Section
   section: {
@@ -289,23 +274,6 @@ const styles = StyleSheet.create({
     marginTop: Spacing.sm,
   },
 
-  // Feedback
-  feedbackButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: Spacing.md,
-    borderRadius: BorderRadius.sm,
-    backgroundColor: Colors.surface,
-    borderWidth: 1,
-    borderColor: Colors.primary,
-    gap: Spacing.sm,
-  },
-  feedbackText: {
-    fontSize: FontSize.md,
-    fontWeight: '500',
-    color: Colors.primary,
-  },
   switchRow: {
     flexDirection: 'row',
     alignItems: 'center',

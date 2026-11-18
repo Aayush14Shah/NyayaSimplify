@@ -53,9 +53,14 @@ const REQUIRED_BY_STEP: { stepId: string; itemIds: string[] }[] =
     ),
   }));
 
-const PROPERTY_KINDS: { key: PropertyKind; label: string }[] = [
-  { key: 'residential', label: 'Residential' },
-  { key: 'commercial', label: 'Commercial' },
+const PROPERTY_KINDS: {
+  key: PropertyKind;
+  label: string;
+  hint: 'documents.residentialHint' | 'documents.commercialHint';
+  icon: keyof typeof Ionicons.glyphMap;
+}[] = [
+  { key: 'residential', label: 'Residential', hint: 'documents.residentialHint', icon: 'home-outline' },
+  { key: 'commercial', label: 'Commercial', hint: 'documents.commercialHint', icon: 'business-outline' },
 ];
 
 export default function DocumentsScreen() {
@@ -186,12 +191,22 @@ export default function DocumentsScreen() {
               return (
                 <PressableScale
                   key={k.key}
+                  // flex must sit on the animated wrapper, or both options
+                  // shrink to their text and run together on one line.
+                  wrapperStyle={styles.segmentWrap}
                   style={[styles.segmentItem, active && styles.segmentItemActive]}
                   onPress={() => setPropertyKind(k.key)}
-                  accessibilityRole="button"
+                  accessibilityRole="radio"
                   accessibilityState={{ selected: active }}
                   accessibilityLabel={`${k.label} property`}
                 >
+                  <View style={[styles.segmentIcon, active && styles.segmentIconActive]}>
+                    <Ionicons
+                      name={k.icon}
+                      size={20}
+                      color={active ? '#FFFFFF' : Colors.primary}
+                    />
+                  </View>
                   <Text
                     style={[
                       styles.segmentText,
@@ -200,6 +215,14 @@ export default function DocumentsScreen() {
                   >
                     {k.label}
                   </Text>
+                  <Text style={styles.segmentHint} numberOfLines={1}>
+                    {t(k.hint)}
+                  </Text>
+                  {active && (
+                    <View style={styles.segmentCheck}>
+                      <Ionicons name="checkmark-circle" size={18} color={Colors.primary} />
+                    </View>
+                  )}
                 </PressableScale>
               );
             })}
@@ -635,30 +658,54 @@ const styles = StyleSheet.create({
   },
   segment: {
     flexDirection: 'row',
-    backgroundColor: Colors.background,
-    borderRadius: BorderRadius.sm,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    padding: 3,
+    gap: Spacing.sm,
     marginBottom: Spacing.md,
   },
-  segmentItem: {
+  segmentWrap: {
     flex: 1,
+  },
+  segmentItem: {
     alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: Spacing.sm,
-    borderRadius: BorderRadius.sm - 2,
+    paddingVertical: Spacing.md,
+    paddingHorizontal: Spacing.sm,
+    borderRadius: BorderRadius.md,
+    borderWidth: 1.5,
+    borderColor: Colors.border,
+    backgroundColor: Colors.surface,
   },
   segmentItemActive: {
+    borderColor: Colors.primary,
+    backgroundColor: Colors.primarySoft,
+  },
+  segmentIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: Colors.primarySoft,
+    marginBottom: 6,
+  },
+  segmentIconActive: {
     backgroundColor: Colors.primary,
   },
   segmentText: {
     fontSize: FontSize.sm,
-    fontWeight: '600',
-    color: Colors.textSecondary,
+    fontWeight: '700',
+    color: Colors.text,
   },
   segmentTextActive: {
-    color: '#FFFFFF',
+    color: Colors.primaryDark,
+  },
+  segmentHint: {
+    fontSize: 11,
+    color: Colors.textSecondary,
+    marginTop: 2,
+  },
+  segmentCheck: {
+    position: 'absolute',
+    top: 6,
+    right: 6,
   },
 
   // Inputs

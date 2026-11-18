@@ -15,11 +15,14 @@ import { Ionicons } from '@expo/vector-icons';
 
 import { JourneyProgressBar } from '@/components/JourneyProgressBar';
 import { Colors, FontSize, Spacing, BorderRadius } from '@/constants/theme';
+import { useStartNewAgreement } from '@/hooks/useStartNewAgreement';
 import { useTranslation } from '@/i18n';
 
 export default function HomeScreen() {
   const router = useRouter();
   const { t } = useTranslation();
+  // Warns first if the checklist is still tracking another agreement.
+  const startNewAgreement = useStartNewAgreement();
 
   return (
     <ScrollView
@@ -55,7 +58,7 @@ export default function HomeScreen() {
         <TouchableOpacity
           style={[styles.card, styles.scanCard]}
           activeOpacity={0.7}
-          onPress={() => router.push({ pathname: '/scan', params: { mode: 'camera' } })}
+          onPress={() => startNewAgreement('camera')}
         >
           <View style={[styles.iconCircle, { backgroundColor: '#E3F2FD' }]}>
             <Ionicons name="camera" size={28} color={Colors.primary} />
@@ -74,7 +77,7 @@ export default function HomeScreen() {
         <TouchableOpacity
           style={[styles.card, styles.uploadCard]}
           activeOpacity={0.7}
-          onPress={() => router.push({ pathname: '/scan', params: { mode: 'document' } })}
+          onPress={() => startNewAgreement('document')}
         >
           <View style={[styles.iconCircle, { backgroundColor: '#FFF3E0' }]}>
             <Ionicons
