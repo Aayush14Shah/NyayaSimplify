@@ -129,6 +129,11 @@ of any model being trained.
 *Depends on: R2 (for the rent/duration values once available; can be
 stubbed with manual input until then)*
 
+(Implementation note: built as a larger 6-phase, ~22-step flow across
+`checklist.tsx`, `documents.tsx`, `register.tsx`, `visitKit.tsx` that
+also absorbs R11\'s finder and R12\'s stamp-duty estimator as phases of
+the same flow, rather than as three separate screens.)
+
 **R9. Chat / Q&A Screen** **P1** **REACT NATIVE** ✅ DONE
 
 Chat UI for asking questions about the specific scanned document. Build
@@ -154,6 +159,10 @@ jurisdiction-may-not-match disclaimer for the police finder.
 
 *Depends on: R1 (uses the Places connector already available as a tool,
 not a custom API you build)*
+
+(Implementation note: built using the OpenStreetMap Overpass API +
+Maps deep-links rather than the Google Places API, as a phase within
+R8\'s flow rather than a standalone screen.)
 
 **R12. Stamp Duty + Documents Checklist (Feature 4)** **P2** **REACT
 NATIVE** ✅ DONE
@@ -194,6 +203,24 @@ whichever translation approach the team picks.
 A static reference screen allowing users to browse common standard/government-flagged clauses for comparison. Pure UI over a static list or database.
 
 *Depends on: R1*
+
+**R17. Key Dates / Deadline Engine (not in original spec)** **P2**
+**REACT NATIVE** ✅ DONE
+
+Computes the dates the user would otherwise have to work out by hand
+from the agreement\'s own figures plus one cited statutory rule:
+registration window closes (execution + 4 months, Registration Act
+1908 s.23), late-registration limit (execution + 8 months, s.25),
+notice deadline (end date − notice period), and agreement end
+(execution + term). Pure rule-based code, no LLM --- the screen says
+so rather than inventing a date if inputs are unusable. Seeded from
+the already-extracted execution/scan date and lease duration, same
+auto-fill-with-manual-override pattern as R12/S3.
+
+*Depends on: R6 (for the extracted execution date and lease duration).*
+*Implemented in `screens/timeline.tsx`, `utils/deadlines.ts` (the
+screen\'s own code comment mislabels this "R14" --- the real R14 is the
+unrelated Document Vault/Comparison feature above).*
 
 4\. AML Modules (Machine Learning / Backend --- Independent Track)
 
@@ -241,15 +268,16 @@ DistilBERT fine-tuned on original_clause → clause_type from the dataset
 
 *Depends on: A2*
 
-**A6. Risk Classifier** **P1** **AML**
+**A6. Risk Classifier** **P1** **AML** ✅ DONE
 
 DistilBERT fine-tuned on original_clause → risk_level (safe / caution /
 risky), using the norm-comparison logic in Section 12 of the master doc
-as the labeling basis.
+as the labeling basis. (Weaker metrics than A5 — accepted as-is per team
+decision, not under active improvement.)
 
 *Depends on: A2*
 
-**A7. Simplification Model** **P1** **AML**
+**A7. Simplification Model** **P1** **AML** ✅ DONE
 
 Flan-T5-base fine-tuned (prefer LoRA/PEFT over full fine-tuning given
 the dataset size of 500-600 samples, scaled from 250-300 real clauses) on original_clause → level_teen /
@@ -257,22 +285,47 @@ level_adult / level_senior.
 
 *Depends on: A2*
 
-**A8. FastAPI Backend & Endpoints** **P1** **AML**
+**A7b. Risk Explanation Generator (not in original spec)** **P1/P2**
+**AML** ✅ DONE
+
+Flan-T5-base fine-tuned with a SEPARATE LoRA adapter from A7\'s
+simplifier, generating risk_reason / consequence text. Selected via an
+instruction prefix that carries A5\'s predicted clause_type and A6\'s
+predicted risk_level --- this generator justifies whichever label
+A5/A6 already produced (post-hoc rationalization, not independent
+reasoning). Kept as a second adapter rather than folded into A7\'s own
+LoRA because mixing explanation generation into the simplifier\'s small
+LoRA risked degrading both, given the dataset size.
+
+*Depends on: A5, A6 (consumes their predicted labels as prefix
+conditioning), A7 (same base-model-loading pattern, separate adapter).*
+*Implemented in `backend/app/services/risk_explainer.py`,
+`ml/a7b_risk_explainer/a7b_train.py`.*
+
+**A8. FastAPI Backend & Endpoints** **P1** **AML** ✅ DONE
 
 Exposes A3--A7 as REST endpoints (e.g. /scan, /simplify, /classify,
 /risk) that the React app calls. This is the literal contract between
 the two tracks --- define its request/response shape as early as
-possible so React can mock against it.
+possible so React can mock against it. (Implemented as
+`backend/app/routers/documents.py`: `POST /v1/documents`,
+`GET /v1/documents/{id}`, `POST /v1/documents/{id}/chat`.)
 
 *Depends on: A3, A4, and at least stub versions of A5--A7*
 
-**A9. Document Q&A / Retrieval** **P2** **AML**
+**A9. Document Q&A / Retrieval** **P2** **AML** ✅ DONE
 
 sentence-transformers + FAISS embedding search over a document\'s
 clauses, ideally with hybrid (embedding + BM25 keyword) retrieval and
 LLM re-ranking of top-k candidates. Used as-is, no training needed ---
 can be built in parallel with A5--A7 once A3--A4 produce clean clause
-text.
+text. (Implemented as `backend/app/services/chat_service.py`, labeled
+"A9" in its own docstring, shipped as the app's "Ask AI" feature. Built
+differently from the original spec: plain BM25 keyword retrieval +
+hosted LLM (Groq/Gemini) generation, with the whole document passed in
+context when it fits, instead of the sentence-transformers+FAISS+BM25
+hybrid with re-ranking. Functionally complete and wired end-to-end via
+`/chat` to `nyaya-simplify/screens/chat.tsx`.)
 
 *Depends on: A3, A4*
 
@@ -303,7 +356,7 @@ halves of the same feature. The fix for not blocking each other: agree
 the JSON contract first, then each side builds against it independently.
 
 **S1. Scan → OCR → Results Pipeline (the "OCR feature")** **P0/P1**
-**SHARED**
+**SHARED** ✅ DONE
 
 React (R4, R5, R6) captures the image and displays the outcome; AML (A3,
 A4, A5, A6, A7, A8) does the actual OCR, clause splitting,
@@ -314,29 +367,33 @@ meeting only at the API call.
 
 *Depends on: R2 + A8\'s contract definition*
 
-**S2. Chat / Q&A** **P1/P2** **SHARED**
+**S2. Chat / Q&A** **P1/P2** **SHARED** ✅ DONE
 
 React (R9) is the chat UI and message state; AML (A9) is the retrieval +
 answer generation behind /chat. Build R9 first against canned answers,
-swap in the real endpoint once A9 is ready.
+swap in the real endpoint once A9 is ready. (Wired end-to-end as the
+"Ask AI" feature, not on canned answers.)
 
 *Depends on: R9, A9*
 
-**S3. Stamp Duty & Checklist Auto-Fill** **P2** **SHARED**
+**S3. Stamp Duty & Checklist Auto-Fill** **P2** **SHARED** ✅ DONE
 
 React (R8, R12) renders the checklists; the rent amount and agreement
 duration they auto-fill from come out of AML\'s clause
 segmentation/classification (A4--A5). Specifically, the agreement duration comes from the clause classified as lease_term, and the rent amount from rent_payment. Until that\'s reliable, let the
 user type rent/duration manually as a fallback --- don\'t block the
-whole feature on extraction accuracy.
+whole feature on extraction accuracy. (Auto-fill implemented in
+`screens/documents.tsx`, with manual override still available.)
 
 *Depends on: R8, R12, A4, A5*
 
-**S4. Multilingual Output (Add-on E)** **P3** **SHARED**
+**S4. Multilingual Output (Add-on E)** **P3** **SHARED** ✅ DONE
 
 Optional. React (R15) needs translated strings; whether those come from
 a translation API/model or hand-translated static strings is an
 AML/tooling decision to make if this is picked up at all.
+(Implemented as `i18n/translations.ts`, hand-translated static strings
+for English/Hindi/Gujarati, wired into chat and UI strings.)
 
 *Depends on: R15*
 
