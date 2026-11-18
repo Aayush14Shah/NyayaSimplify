@@ -110,14 +110,14 @@ arrives.
 
 *Depends on: R2*
 
-**R7. Clause Detail Screen** **P1** **REACT NATIVE**
+**R7. Clause Detail Screen** **P1** **REACT NATIVE** ✅ DONE
 
 Full risk explanation and consequence text for a single tapped clause.
 
 *Depends on: R6*
 
 **R8. Mandatory Guidelines Checklist (Feature 1)** **P1** **REACT
-NATIVE**
+NATIVE** ✅ DONE
 
 Checklist screen (stamp / register / police verification / utility
 transfer) driven by a static rule table (rent + duration + state →
@@ -129,7 +129,7 @@ of any model being trained.
 *Depends on: R2 (for the rent/duration values once available; can be
 stubbed with manual input until then)*
 
-**R9. Chat / Q&A Screen** **P1** **REACT NATIVE**
+**R9. Chat / Q&A Screen** **P1** **REACT NATIVE** ✅ DONE
 
 Chat UI for asking questions about the specific scanned document. Build
 the UI and message list first; wire to the real retrieval endpoint once
@@ -137,14 +137,14 @@ AML\'s Q&A module is ready.
 
 *Depends on: R2, R6*
 
-**R10. History Screen** **P1** **REACT NATIVE**
+**R10. History Screen** **P1** **REACT NATIVE**  ✅ DONE
 
 List of previously scanned documents with quick access back into
 Results.
 
 *Depends on: R2*
 
-**R11. Notary / Registration Finder (Feature 3) + Police Station Finder (Add-on A)** **P2** **REACT NATIVE**
+**R11. Notary / Registration Finder (Feature 3) + Police Station Finder (Add-on A)** **P2** **REACT NATIVE**  ✅ DONE
 
 Map + list view calling the Google Places API for "notary near
 \[location\]" / "sub registrar office near \[location\]" / "police
@@ -156,7 +156,7 @@ jurisdiction-may-not-match disclaimer for the police finder.
 not a custom API you build)*
 
 **R12. Stamp Duty + Documents Checklist (Feature 4)** **P2** **REACT
-NATIVE**
+NATIVE** ✅ DONE
 
 Displays estimated stamp duty (from a manually-researched per-state rate
 table applied to the rent/duration already extracted) and a
@@ -166,13 +166,13 @@ doesn\'t block the UI later. This feature does not depend on the clause classifi
 
 *Depends on: R6 (for extracted rent/duration)*
 
-**R13. Settings Screen** **P2** **REACT NATIVE**
+**R13. Settings Screen** **P2** **REACT NATIVE**  ✅ DONE
 
 Default comprehension level, disclaimer/about, feedback.
 
 *Depends on: R1*
 
-**R14. Document Vault / Comparison (Add-on C)** **P3** **REACT NATIVE**
+**R14. Document Vault / Comparison (Add-on C)** **P3** **REACT NATIVE** ✅ DONE
 
 Optional. Side-by-side comparison of key terms (rent, deposit, notice
 period, risk flags) across 2--3 stored documents. Pure UI over data
@@ -181,7 +181,7 @@ Feature 2 already produces --- no new ML needed.
 *Depends on: R6, R10*
 
 **R15. Multilingual Output Toggle (Add-on E, React half)** **P3**
-**REACT NATIVE**
+**REACT NATIVE** ✅ DONE
 
 Optional. Language toggle (English/Hindi/Gujarati) on Results and
 Checklist screens. Depends on translated strings being available from

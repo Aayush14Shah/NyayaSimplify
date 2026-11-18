@@ -164,10 +164,10 @@ const en = {
   'phase.phase_docs.subtitle': 'Stamp paper, IDs, signatures',
   'phase.phase_authority.title': '4. Register & Verify',
   'phase.phase_authority.subtitle': 'Sub-registrar, police, notary',
-  'phase.phase_movein.title': '5. Utilities & Move-In',
+  'phase.phase_movein.title': '5. Utilities & Move-In (Optional)',
   'phase.phase_movein.subtitle': 'Transfer utilities, do the walk-through',
-  'phase.phase_pro.title': '6. Professional Help (Optional)',
-  'phase.phase_pro.subtitle': 'When to call a notary or advocate',
+  'phase.phase_pro.title': '6. Visit-Day Kit',
+  'phase.phase_pro.subtitle': 'Where to go, who comes, what to carry',
 
   'checklist.scan_clear_pages.title': 'Capture every page clearly',
   'checklist.scan_clear_pages.summary':
@@ -435,7 +435,7 @@ const en = {
   'chat.clause.negotiate': 'What should I ask the owner to change?',
   // R10 History (on this phone) + Phase 6 placeholder
   'common.cancel': 'Cancel',
-  'checklist.phaseComingSoon': 'Coming soon: a one-page summary of your whole rental journey. Notary, Sub-Registrar and police help is in Phase 4 — Register & Verify.',
+  'checklist.phaseComingSoon': 'No ticking here. One page that tells you where to go, who must come and what to carry, so you leave home once, sign and you\'re done.',
   'history.privacyNote': 'Saved only on this phone. Our server forgets your agreement after the analysis.',
   'history.savingOff': 'Saving is turned off in Settings, so new agreements are not kept.',
   'history.emptyTitle': 'No saved agreements yet',
@@ -460,6 +460,29 @@ const en = {
   'settings.saveHistoryDesc': 'Reopen past analyses from the History tab. Keeps the latest 20.',
   'settings.deleteHistory': 'Delete saved agreements ({count})',
   'chat.expired': 'This saved agreement is no longer on the analysis server (it forgets documents for privacy). Scan it again to ask questions — everything else on this screen still works.',
+  // R8 Journey <-> agreement link
+  'journey.forAgreement': 'For: {title} · {date}',
+  'journey.newAgreement': 'New agreement',
+  'journey.newTitle': 'Start a new agreement?',
+  'journey.newBody': 'Your checklist is tracking “{title}” ({done} of {total} steps done). Scanning a new agreement starts a fresh checklist. The old analysis stays in History.',
+  'journey.continueCurrent': 'Continue current',
+  'journey.scanNew': 'Scan new',
+  'checklist.trackingTitle': 'This checklist is for',
+  'checklist.scannedOn': 'Scanned {date}',
+  'checklist.openAgreement': 'Open agreement',
+  'checklist.noAgreement': 'No agreement yet. Scan your rental agreement to start this checklist.',
+  'history.trackingBadge': 'Checklist',
+  // R8 Journey card + property type
+  'journey.inProgressFor': 'In progress: {title}',
+  'journey.completedFor': 'Completed: {title}',
+  'journey.scannedLeft': 'Scanned {date} · {left} steps left',
+  'journey.scannedOnly': 'Scanned {date}',
+  'journey.continue': 'Continue',
+  'journey.scanNewDoc': 'Scan new document',
+  'documents.residentialHint': 'Home, flat, PG',
+  'documents.commercialHint': 'Shop, office, godown',
+  // R8 Phase 6 Visit-Day Kit
+  'checklist.phaseCtaKit': 'Open your visit-day kit',
 } as const;
 
 export type TranslationKey = keyof typeof en;
@@ -589,7 +612,7 @@ const guTable: Partial<Record<TranslationKey, string>> = {
   'chat.clause.negotiate': 'મારે માલિકને શું બદલવા કહેવું જોઈએ?',
   // R10 History (on this phone) + Phase 6 placeholder
   'common.cancel': 'રદ કરો',
-  'checklist.phaseComingSoon': 'ટૂંક સમયમાં: તમારી સમગ્ર ભાડા પ્રક્રિયાનો એક પાનાનો સારાંશ. નોટરી, સબ-રજિસ્ટ્રાર અને પોલીસ સંબંધિત મદદ તબક્કા ૪ — નોંધણી કરો અને ચકાસોમાં છે.',
+  'checklist.phaseComingSoon': 'અહીં કંઈ ટિક કરવાનું નથી. એક જ પાનું જે કહે છે ક્યાં જવું, કોણે આવવું અને શું સાથે રાખવું, જેથી તમે એક જ વાર જાઓ, સહી કરો અને કામ પૂરું.',
   'history.privacyNote': 'ફક્ત આ ફોનમાં સાચવેલું છે. વિશ્લેષણ પછી અમારું સર્વર તમારો કરાર ભૂલી જાય છે.',
   'history.savingOff': 'સેટિંગ્સમાં સાચવવાનું બંધ છે, તેથી નવા કરારો સાચવાતા નથી.',
   'history.emptyTitle': 'હજી કોઈ કરાર સાચવેલો નથી',
@@ -614,6 +637,29 @@ const guTable: Partial<Record<TranslationKey, string>> = {
   'settings.saveHistoryDesc': 'ઇતિહાસ ટેબમાંથી જૂના વિશ્લેષણ ફરી ખોલો. છેલ્લા 20 સચવાય છે.',
   'settings.deleteHistory': 'સાચવેલા કરારો કાઢી નાખો ({count})',
   'chat.expired': 'આ સાચવેલો કરાર હવે વિશ્લેષણ સર્વર પર નથી (ગોપનીયતા માટે સર્વર દસ્તાવેજો ભૂલી જાય છે). પ્રશ્નો પૂછવા માટે તેને ફરી સ્કેન કરો — બાકીનું બધું પહેલાની જેમ ચાલે છે.',
+  // R8 Journey <-> agreement link
+  'journey.forAgreement': 'આ માટે: {title} · {date}',
+  'journey.newAgreement': 'નવો કરાર',
+  'journey.newTitle': 'નવો કરાર શરૂ કરવો છે?',
+  'journey.newBody': 'તમારું ચેકલિસ્ટ “{title}” માટે ચાલુ છે ({total} માંથી {done} પગલાં પૂરાં). નવો કરાર સ્કેન કરવાથી નવું ચેકલિસ્ટ શરૂ થશે. જૂનું વિશ્લેષણ ઇતિહાસમાં રહેશે.',
+  'journey.continueCurrent': 'ચાલુ કરાર ચાલુ રાખો',
+  'journey.scanNew': 'નવો સ્કેન કરો',
+  'checklist.trackingTitle': 'આ ચેકલિસ્ટ આ કરાર માટે છે',
+  'checklist.scannedOn': 'સ્કેન કર્યો: {date}',
+  'checklist.openAgreement': 'કરાર ખોલો',
+  'checklist.noAgreement': 'હજી કોઈ કરાર નથી. આ ચેકલિસ્ટ શરૂ કરવા તમારો ભાડા કરાર સ્કેન કરો.',
+  'history.trackingBadge': 'ચેકલિસ્ટ',
+  // R8 Journey card + property type
+  'journey.inProgressFor': 'ચાલુ છે: {title}',
+  'journey.completedFor': 'પૂર્ણ: {title}',
+  'journey.scannedLeft': 'સ્કેન: {date} · {left} પગલાં બાકી',
+  'journey.scannedOnly': 'સ્કેન: {date}',
+  'journey.continue': 'ચાલુ રાખો',
+  'journey.scanNewDoc': 'નવો દસ્તાવેજ સ્કેન કરો',
+  'documents.residentialHint': 'ઘર, ફ્લેટ, PG',
+  'documents.commercialHint': 'દુકાન, ઓફિસ, ગોડાઉન',
+  // R8 Phase 6 Visit-Day Kit
+  'checklist.phaseCtaKit': 'તમારી મુલાકાત-દિવસ કિટ ખોલો',
 };
 
 const hiTable: Partial<Record<TranslationKey, string>> = {
@@ -739,7 +785,7 @@ const hiTable: Partial<Record<TranslationKey, string>> = {
   'chat.clause.negotiate': 'मुझे मालिक से क्या बदलने को कहना चाहिए?',
   // R10 History (on this phone) + Phase 6 placeholder
   'common.cancel': 'रद्द करें',
-  'checklist.phaseComingSoon': 'जल्द आ रहा है: आपकी पूरी किराया प्रक्रिया का एक पेज का सारांश। नोटरी, सब-रजिस्ट्रार और पुलिस से जुड़ी मदद चरण 4 — पंजीकरण और सत्यापन करें में है।',
+  'checklist.phaseComingSoon': 'यहाँ कुछ टिक नहीं करना है। एक ही पेज जो बताता है कहाँ जाना है, किसे आना है और क्या साथ ले जाना है, ताकि आप एक बार जाएँ, साइन करें और काम पूरा।',
   'history.privacyNote': 'सिर्फ़ इसी फ़ोन में सेव है। विश्लेषण के बाद हमारा सर्वर आपका अनुबंध भूल जाता है।',
   'history.savingOff': 'सेटिंग्स में सेव करना बंद है, इसलिए नए अनुबंध नहीं रखे जाते।',
   'history.emptyTitle': 'अभी कोई अनुबंध सेव नहीं है',
@@ -764,6 +810,29 @@ const hiTable: Partial<Record<TranslationKey, string>> = {
   'settings.saveHistoryDesc': 'इतिहास टैब से पुराने विश्लेषण फिर खोलें। आख़िरी 20 सेव रहते हैं।',
   'settings.deleteHistory': 'सेव किए अनुबंध हटाएँ ({count})',
   'chat.expired': 'यह सेव किया अनुबंध अब विश्लेषण सर्वर पर नहीं है (गोपनीयता के लिए सर्वर दस्तावेज़ भूल जाता है)। सवाल पूछने के लिए इसे फिर से स्कैन करें — बाकी सब पहले जैसा काम करता है।',
+  // R8 Journey <-> agreement link
+  'journey.forAgreement': 'इसके लिए: {title} · {date}',
+  'journey.newAgreement': 'नया अनुबंध',
+  'journey.newTitle': 'नया अनुबंध शुरू करें?',
+  'journey.newBody': 'आपकी चेकलिस्ट “{title}” के लिए चल रही है ({total} में से {done} चरण पूरे)। नया अनुबंध स्कैन करने पर नई चेकलिस्ट शुरू होगी। पुराना विश्लेषण इतिहास में रहेगा।',
+  'journey.continueCurrent': 'मौजूदा जारी रखें',
+  'journey.scanNew': 'नया स्कैन करें',
+  'checklist.trackingTitle': 'यह चेकलिस्ट इस अनुबंध के लिए है',
+  'checklist.scannedOn': 'स्कैन किया: {date}',
+  'checklist.openAgreement': 'अनुबंध खोलें',
+  'checklist.noAgreement': 'अभी कोई अनुबंध नहीं है। यह चेकलिस्ट शुरू करने के लिए अपना किराया अनुबंध स्कैन करें।',
+  'history.trackingBadge': 'चेकलिस्ट',
+  // R8 Journey card + property type
+  'journey.inProgressFor': 'जारी है: {title}',
+  'journey.completedFor': 'पूरा हुआ: {title}',
+  'journey.scannedLeft': 'स्कैन: {date} · {left} चरण बाकी',
+  'journey.scannedOnly': 'स्कैन: {date}',
+  'journey.continue': 'जारी रखें',
+  'journey.scanNewDoc': 'नया दस्तावेज़ स्कैन करें',
+  'documents.residentialHint': 'घर, फ्लैट, PG',
+  'documents.commercialHint': 'दुकान, ऑफिस, गोदाम',
+  // R8 Phase 6 Visit-Day Kit
+  'checklist.phaseCtaKit': 'अपनी विज़िट-डे किट खोलें',
 };
 
 export const TRANSLATIONS: Record<LocaleCode, Record<TranslationKey, string>> = {

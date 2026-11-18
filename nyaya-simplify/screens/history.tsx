@@ -24,13 +24,7 @@ import { PressableScale } from '@/components/PressableScale';
 import { Colors, FontSize, Spacing, BorderRadius } from '@/constants/theme';
 import { useAppContext } from '@/contexts/AppContext';
 import { useTranslation } from '@/i18n';
-import type { HistoryEntry } from '@/services/historyStore';
-
-/** 2026-11-18 -> 18-11-2026 (Indian day-first order, no locale data needed). */
-function formatDate(isoDate: string): string {
-  const [y, m, d] = isoDate.split('-');
-  return y && m && d ? `${d}-${m}-${y}` : isoDate;
-}
+import { formatDate, type HistoryEntry } from '@/services/historyStore';
 
 export default function HistoryScreen() {
   const router = useRouter();
@@ -42,6 +36,7 @@ export default function HistoryScreen() {
     openFromHistory,
     deleteFromHistory,
     clearHistory,
+    journeyAgreement,
   } = useAppContext();
   const [openingId, setOpeningId] = useState<string | null>(null);
 
@@ -100,8 +95,15 @@ export default function HistoryScreen() {
         <Text style={styles.subtitle}>
           {t('history.meta', { date: formatDate(item.scanDate), count: item.clauseCount })}
         </Text>
-        {(item.risky > 0 || item.caution > 0) && (
+        {(item.risky > 0 || item.caution > 0 || journeyAgreement?.id === item.id) && (
           <View style={styles.riskRow}>
+            {journeyAgreement?.id === item.id && (
+              <View style={[styles.riskPill, styles.trackingPill]}>
+                <Text style={[styles.riskPillText, { color: Colors.primary }]}>
+                  {t('history.trackingBadge')}
+                </Text>
+              </View>
+            )}
             {item.risky > 0 && (
               <View style={[styles.riskPill, styles.riskPillRisky]}>
                 <Text style={[styles.riskPillText, { color: Colors.risky }]}>
@@ -317,6 +319,9 @@ const styles = StyleSheet.create({
   },
   riskPillCaution: {
     backgroundColor: Colors.cautionBackground,
+  },
+  trackingPill: {
+    backgroundColor: Colors.primarySoft,
   },
   riskPillText: {
     fontSize: FontSize.xs,

@@ -38,6 +38,7 @@ import {
   saveJourney,
   toHistoryEntry,
   type HistoryEntry,
+  type JourneyAgreement,
 } from '@/services/historyStore';
 
 const LOCALE_STORAGE_KEY = 'nyayasimplify.locale';
@@ -100,6 +101,11 @@ interface AppContextType {
   completeJourneyPhase: (phaseId: PhaseId) => void;
   /** R8 — Reset the journey back to a fresh, untouched checklist */
   resetJourneyChecklist: () => void;
+  /** R8 — The agreement the journey is tracking (null = nothing scanned yet). */
+  journeyAgreement: JourneyAgreement | null;
+  /** R8 — An analysis finished: track this agreement. A different agreement
+   *  starts a fresh checklist; the same one just ticks "Scan & Capture". */
+  beginJourneyFor: (doc: Document) => void;
 
   /** R7/R6 — Clause coverage: clauses the user has actually opened and dwelt
    *  on. Keyed `${documentId}:${clauseId}` so a new document never inherits
@@ -140,6 +146,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [historyEnabled, setHistoryEnabledState] = useState(true);
   const lastWrittenDoc = useRef<Document | null>(null);
   const [journeyLoaded, setJourneyLoaded] = useState(false);
+  const [journeyAgreement, setJourneyAgreement] = useState<JourneyAgreement | null>(null);
   const [currentDocument, setCurrentDocument] = useState<Document | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [chatMessages, setChatMessages] = useState<Record<string, ChatMessage[]>>({});
@@ -179,6 +186,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
             generateProcessChecklist().map((s) => ({ ...s, completed: done.has(s.id) })),
           );
           setDocTracker(journey.docTracker);
+          // Progress saved before the checklist was linked to an agreement has
+          // no `agreement`; adopt the newest saved scan so the user still sees
+          // which document the ticks belong to.
+          const latest = restored[0];
+          setJourneyAgreement(
+            journey.agreement ??
+              (journey.doneStepIds.length > 0 && latest
+                ? { id: latest.id, title: latest.title, scanDate: latest.scanDate }
+                : null),
+          );
         }
         setJourneyLoaded(true);
       },
@@ -271,8 +288,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     saveJourney({
       doneStepIds: journeyChecklist.filter((s) => s.completed).map((s) => s.id),
       docTracker,
+      agreement: journeyAgreement,
     });
-  }, [journeyLoaded, journeyChecklist, docTracker]);
+  }, [journeyLoaded, journeyChecklist, docTracker, journeyAgreement]);
 
   const toggleJourneyStep = useCallback((stepId: string) => {
     setJourneyChecklist((prev) =>
@@ -296,6 +314,23 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setJourneyChecklist(generateProcessChecklist());
     setViewedClauses({});
     setDocTracker({});
+    setJourneyAgreement(null);
+  }, []);
+
+  const journeyAgreementRef = useRef<JourneyAgreement | null>(null);
+  useEffect(() => {
+    journeyAgreementRef.current = journeyAgreement;
+  }, [journeyAgreement]);
+
+  const beginJourneyFor = useCallback((doc: Document) => {
+    const isNew = journeyAgreementRef.current?.id !== doc.id;
+    setJourneyChecklist((steps) =>
+      (isNew ? generateProcessChecklist() : steps).map((s) =>
+        s.phaseId === 'phase_scan' ? { ...s, completed: true } : s,
+      ),
+    );
+    if (isNew) setDocTracker({});
+    setJourneyAgreement({ id: doc.id, title: doc.title, scanDate: doc.scanDate });
   }, []);
 
   const markClauseViewed = useCallback(
@@ -391,6 +426,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         completeJourneyStep,
         completeJourneyPhase,
         resetJourneyChecklist,
+        journeyAgreement,
+        beginJourneyFor,
         viewedClauses,
         markClauseViewed,
         docTracker,

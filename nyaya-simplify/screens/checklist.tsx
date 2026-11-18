@@ -28,13 +28,16 @@ import {
 } from '@/constants/theme';
 import {
   groupByPhase,
+  isRequiredStep,
   PHASES,
   type PhaseGroup,
   type PhaseId,
   type ProcessStep,
 } from '@/constants/checklistRules';
 import { useAppContext } from '@/contexts/AppContext';
+import { useStartNewAgreement } from '@/hooks/useStartNewAgreement';
 import { useTranslation, type TranslationKey } from '@/i18n';
+import { formatDate } from '@/services/historyStore';
 
 type ExpandedState = Record<string, boolean>;
 type PhasesCollapsed = Record<string, boolean>;
@@ -46,7 +49,7 @@ const PHASE_ACTION: Partial<
     {
       route: string;
       label: TranslationKey;
-      icon: 'calculator-outline' | 'business-outline';
+      icon: 'calculator-outline' | 'business-outline' | 'bag-check-outline';
     }
   >
 > = {
@@ -60,14 +63,41 @@ const PHASE_ACTION: Partial<
     label: 'checklist.phaseCtaRegister',
     icon: 'business-outline',
   },
+  phase_pro: {
+    route: '/visit-kit',
+    label: 'checklist.phaseCtaKit',
+    icon: 'bag-check-outline',
+  },
 };
 
 export default function ChecklistScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { t } = useTranslation();
-  const { journeyChecklist, toggleJourneyStep, resetJourneyChecklist } =
-    useAppContext();
+  const {
+    journeyChecklist,
+    toggleJourneyStep,
+    resetJourneyChecklist,
+    journeyAgreement,
+    currentDocument,
+    history,
+    openFromHistory,
+  } = useAppContext();
+  const startNewAgreement = useStartNewAgreement();
+
+  // ---- Which agreement this checklist tracks -------------------------------
+  const agreementOpenable =
+    !!journeyAgreement &&
+    (currentDocument?.id === journeyAgreement.id ||
+      history.some((e) => e.id === journeyAgreement.id));
+  const openAgreement = async () => {
+    if (!journeyAgreement) return;
+    if (currentDocument?.id === journeyAgreement.id) {
+      router.push('/results');
+      return;
+    }
+    if (await openFromHistory(journeyAgreement.id)) router.push('/results');
+  };
 
   // ---- Per-phase collapse/expand (the 6 phase headers are collapsible) ----
   const [phasesCollapsed, setPhasesCollapsed] = useState<PhasesCollapsed>({});
@@ -92,8 +122,10 @@ export default function ChecklistScreen() {
   );
 
   // ---- Counters for progress bar ------------------------------------------
-  const totalCount = processSteps.length;
-  const completedCount = processSteps.filter((s) => s.completed).length;
+  // Phase 5 is optional — it is shown but not counted.
+  const requiredSteps = processSteps.filter(isRequiredStep);
+  const totalCount = requiredSteps.length;
+  const completedCount = requiredSteps.filter((s) => s.completed).length;
   const progressPct = totalCount === 0 ? 0 : (completedCount / totalCount) * 100;
 
   // ---- Handlers -----------------------------------------------------------
@@ -163,6 +195,45 @@ export default function ChecklistScreen() {
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
+        {/* ---- Which agreement this checklist is for ------------------------- */}
+        <View style={styles.agreementCard}>
+          <View style={styles.agreementIcon}>
+            <Ionicons name="document-text" size={20} color={Colors.primary} />
+          </View>
+          <View style={styles.agreementTextWrap}>
+            {journeyAgreement ? (
+              <>
+                <Text style={styles.agreementLabel}>{t('checklist.trackingTitle')}</Text>
+                <Text style={styles.agreementTitle} numberOfLines={1}>
+                  {journeyAgreement.title}
+                </Text>
+                <Text style={styles.agreementMeta}>
+                  {t('checklist.scannedOn', { date: formatDate(journeyAgreement.scanDate) })}
+                </Text>
+              </>
+            ) : (
+              <Text style={styles.agreementMeta}>{t('checklist.noAgreement')}</Text>
+            )}
+          </View>
+        </View>
+        <View style={styles.agreementActions}>
+          {agreementOpenable && (
+            <PressableScale style={styles.agreementButton} onPress={openAgreement}>
+              <Ionicons name="open-outline" size={16} color={Colors.primary} />
+              <Text style={styles.agreementButtonText}>{t('checklist.openAgreement')}</Text>
+            </PressableScale>
+          )}
+          <PressableScale
+            style={[styles.agreementButton, styles.agreementButtonPrimary]}
+            onPress={() => startNewAgreement('document')}
+          >
+            <Ionicons name="add-circle-outline" size={16} color="#FFFFFF" />
+            <Text style={[styles.agreementButtonText, { color: '#FFFFFF' }]}>
+              {journeyAgreement ? t('journey.newAgreement') : t('history.scanButton')}
+            </Text>
+          </PressableScale>
+        </View>
+
         {/* ---- Flow intro: 6 phase chips at top ---------------------------- */}
         <View style={styles.flowCard}>
           <Text style={styles.flowHeading}>
@@ -286,14 +357,11 @@ export default function ChecklistScreen() {
                 </View>
               </PressableScale>
 
-              {/* Phases 3 and 4 get a direct entry into their helper screen. */}
-              {!collapsed && renderPhaseAction(group.phase.id)}
-
-              {/* Phase 6 has no steps yet — a journey summary will live here. */}
+              {/* Phase 6 is a summary page, not steps — explain it above its button. */}
               {!collapsed && groupTotal === 0 && (
                 <View style={styles.comingSoon}>
                   <Ionicons
-                    name="sparkles-outline"
+                    name="bag-check-outline"
                     size={18}
                     color={Colors.primary}
                   />
@@ -302,6 +370,9 @@ export default function ChecklistScreen() {
                   </Text>
                 </View>
               )}
+
+              {/* Phases 3, 4 and 6 open their dedicated helper screen. */}
+              {!collapsed && renderPhaseAction(group.phase.id)}
 
               {!collapsed && groupTotal > 0 && (
                 <View style={styles.stepsList}>
@@ -810,6 +881,68 @@ const styles = StyleSheet.create({
     fontSize: FontSize.sm,
     lineHeight: 20,
     color: Colors.text,
+  },
+
+  // Agreement this checklist tracks
+  agreementCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    padding: Spacing.md,
+    borderRadius: BorderRadius.md,
+    backgroundColor: Colors.card,
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+  agreementIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    backgroundColor: Colors.primarySoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  agreementTextWrap: {
+    flex: 1,
+  },
+  agreementLabel: {
+    fontSize: FontSize.xs,
+    color: Colors.textSecondary,
+  },
+  agreementTitle: {
+    fontSize: FontSize.md,
+    fontWeight: '700',
+    color: Colors.text,
+  },
+  agreementMeta: {
+    fontSize: FontSize.xs,
+    color: Colors.textSecondary,
+    marginTop: 2,
+    lineHeight: 17,
+  },
+  agreementActions: {
+    flexDirection: 'row',
+    gap: Spacing.sm,
+    marginTop: Spacing.sm,
+    marginBottom: Spacing.md,
+  },
+  agreementButton: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: Spacing.sm + 2,
+    borderRadius: BorderRadius.md,
+    backgroundColor: Colors.primarySoft,
+  },
+  agreementButtonPrimary: {
+    backgroundColor: Colors.primary,
+  },
+  agreementButtonText: {
+    fontSize: FontSize.sm,
+    fontWeight: '700',
+    color: Colors.primary,
   },
 
   // Empty phase (Phase 6) placeholder

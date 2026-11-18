@@ -52,6 +52,11 @@ export default function RootLayout() {
           name="register"
           options={{ animation: 'slide_from_right' }}
         />
+        {/* R8 / Phase 6 — Visit-Day Kit */}
+        <Stack.Screen
+          name="visit-kit"
+          options={{ animation: 'slide_from_right' }}
+        />
         {/* R14 — Key Dates (deadline engine) */}
         <Stack.Screen
           name="timeline"

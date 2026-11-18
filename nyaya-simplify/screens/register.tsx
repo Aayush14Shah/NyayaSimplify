@@ -964,6 +964,21 @@ export default function RegisterScreen() {
           </Text>
         </View>
 
+        {/* ---- Phase 6 hand-off: everything for the trip on one page ---- */}
+        <PressableScale
+          style={styles.kitCta}
+          onPress={() => router.push('/visit-kit' as any)}
+          accessibilityRole="button"
+          accessibilityLabel="Open your visit-day kit"
+        >
+          <Ionicons name="bag-check" size={22} color="#FFFFFF" />
+          <View style={styles.kitCtaText}>
+            <Text style={styles.kitCtaTitle}>Ready to go? Open your visit-day kit</Text>
+            <Text style={styles.kitCtaSub}>Where to go, who comes, what to carry</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color="#FFFFFF" />
+        </PressableScale>
+
         {/* ---- Disclaimer ---- */}
         <View style={styles.disclaimer}>
           <Ionicons
@@ -1504,6 +1519,19 @@ const styles = StyleSheet.create({
     fontStyle: 'italic',
   },
 
+  // Phase 6 hand-off card
+  kitCta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+    padding: Spacing.md,
+    borderRadius: BorderRadius.lg,
+    backgroundColor: Colors.primary,
+    marginBottom: Spacing.md,
+  },
+  kitCtaText: { flex: 1 },
+  kitCtaTitle: { fontSize: FontSize.sm, fontWeight: '800', color: '#FFFFFF' },
+  kitCtaSub: { fontSize: FontSize.xs, color: '#FFFFFFCC', marginTop: 2 },
   disclaimer: {
     flexDirection: 'row',
     alignItems: 'flex-start',
