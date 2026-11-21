@@ -126,7 +126,8 @@ def run_pipeline(doc_id: str, data: bytes, store: DocumentStore) -> None:
         if settings.risk_classifier == "real":
             # Reuse the same OCR cleanup applied before A5 (see _normalize_for_classifier above).
             normalised_risk = [_normalize_for_classifier(c.original_clause) for c in operative]
-            risk_levels = risk_classifier.classify_texts(normalised_risk)
+            risk_levels = risk_classifier.classify_texts(
+                normalised_risk, clause_types=[c.clause_type for c in operative])
             for c, risk_level in zip(operative, risk_levels):
                 c.risk_level = risk_level
             if settings.risk_explainer == "real":

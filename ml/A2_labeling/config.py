@@ -1,30 +1,52 @@
-from typing import Literal, Optional
+"""A2 labeling pipeline config: paths, prompt/model settings, Gemini API pacing.
 
-from pydantic_settings import BaseSettings, SettingsConfigDict
+Fixing a real bug: this file previously contained an accidental copy of an early
+backend/app/config.py (OCR/ML-wiring pydantic Settings) - completely unrelated to this module,
+missing every attribute gemini_client.py/prompt_builder.py/run_labeling.py actually import
+(API_KEY, DATA_CSV, RUBRIC_JSON, MODEL, ...). That meant run_labeling.py couldn't run at all on
+a fresh clone. Paths/prompt_version/models/temperatures below are recovered from what's already
+committed and reproducible, not guessed: cache/labels.jsonl (896 real call records - model,
+temperature, prompt_version per call), cache/pilot_ids.json (25 ids), and
+data/rental_dataset_residential_mapped_split.csv (the actual input the cache was built from).
+"""
+import os
+from pathlib import Path
+from typing import Optional
 
+from dotenv import load_dotenv
 
-class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_prefix="NYAYA_", env_file=".env", extra="ignore")
+BASE_DIR = Path(__file__).resolve().parent
+load_dotenv(BASE_DIR.parent / ".env")  # ml/.env: GEMINI_API_KEY, GEMINI_MODEL, GEMINI_RPM, ...
 
-    # --- OCR (A3) ---
-    tesseract_lang: str = "eng"          # e.g. "eng+guj+hin" once those language packs are installed
-    tesseract_cmd: Optional[str] = None  # only needed if tesseract is not on PATH (common on Windows)
-    tesseract_psm: int = 4               # 3=auto, 4=single column, 6=uniform block. A/B test on YOUR photos.
-    ocr_preprocess: bool = True          # OpenCV cleanup. Measure with/without - it does not always help.
-    pdf_render_dpi: int = 300
-    max_pages: int = 40
-    low_ocr_confidence: float = 60.0     # below this, the response carries a "retake the photo" warning
+# --- paths ---
+DATA_CSV = BASE_DIR / "data" / "rental_dataset_residential_mapped_split.csv"
+EXPORT_DIR = BASE_DIR / "exports"
+CACHE_JSONL = BASE_DIR / "cache" / "labels.jsonl"
+PILOT_IDS = BASE_DIR / "cache" / "pilot_ids.json"
+RUBRIC_JSON = BASE_DIR / "rubric.json"
+FEWSHOT_JSON = BASE_DIR / "fewshot_examples.json"
 
-    # --- API ---
-    max_upload_mb: int = 15
-    enable_dev_endpoints: bool = True    # /v1/dev/ocr and /v1/dev/segment - turn off for the final demo build
+# --- prompt/labeling run identity - bump PROMPT_VERSION in prompt_builder.py's docstring sense
+#     whenever the prompt wording changes, so cached labels from an old wording aren't reused ---
+PROMPT_VERSION = "p3-lite"
+PILOT_SIZE = 25
+PILOT_SEED = 42  # only used the first time cache/pilot_ids.json is generated; it already exists
 
-    # --- ML wiring (A5-A7) ---
-    ml_mode: Literal["stub", "real"] = "stub"
-    # A5 only: use the fine-tuned DistilBERT for clause_type. Keep ml_mode="stub" while A6/A7 are still stubs,
-    # so the UI never presents placeholder risk/simplification text as real.
-    clause_classifier: Literal["stub", "real"] = "stub"
-    clause_model_dir: Optional[str] = None  # default: backend/models/clause_classifier
+# --- self-consistency voting: 1 main label + N_EXTRA_VOTES extra votes at higher temperature,
+#     reconciled into risk_votes/vote_agreement by merge_and_report.py ---
+N_EXTRA_VOTES = 1
+MAIN_TEMPERATURE = 0.0
+VOTE_TEMPERATURE = 0.7
 
+# --- Gemini models/API ---
+MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
+VOTE_MODEL = os.environ.get("GEMINI_VOTE_MODEL", MODEL)
+API_KEY = os.environ.get("GEMINI_API_KEY")
+REQUESTS_PER_MINUTE = int(os.environ.get("GEMINI_RPM", "12"))
+_thinking = os.environ.get("GEMINI_THINKING_BUDGET")
+THINKING_BUDGET: Optional[int] = int(_thinking) if _thinking not in (None, "") else None
 
-settings = Settings()
+# --- retries ---
+MAX_SCHEMA_RETRIES = 2   # re-prompt on a response that fails MainLabel/RiskVote validation
+MAX_RETRIES = 5          # network/429/5xx retries with exponential backoff, in gemini_client.py
+MAX_CALLS_PER_RUN = 0    # 0/None = unlimited; set a cap to checkpoint spend on a long --full run
