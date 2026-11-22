@@ -126,8 +126,9 @@ def run_pipeline(doc_id: str, data: bytes, store: DocumentStore) -> None:
         if settings.risk_classifier == "real":
             # Reuse the same OCR cleanup applied before A5 (see _normalize_for_classifier above).
             normalised_risk = [_normalize_for_classifier(c.original_clause) for c in operative]
-            risk_levels = risk_classifier.classify_texts(
+            risk_results = risk_classifier.classify_with_scores(
                 normalised_risk, clause_types=[c.clause_type for c in operative])
+            risk_levels = [r["label"] for r in risk_results]
             for c, risk_level in zip(operative, risk_levels):
                 c.risk_level = risk_level
             if settings.risk_explainer == "real":
@@ -135,12 +136,12 @@ def run_pipeline(doc_id: str, data: bytes, store: DocumentStore) -> None:
                 # see risk_explainer.py's module docstring for why (post-hoc rationalization of
                 # whatever label A5/A6 already produced, not independent reasoning).
                 #
-                # "risky" clauses are excluded from generation: the training set only has 24-28
-                # risky rows, and inspecting the held-out test predictions showed the generator
+                # "risky" clauses are excluded from this generator specifically: the training set
+                # only has 24-28 risky rows, and inspecting the held-out test predictions showed it
                 # collapsing risk_reason/consequence into near-identical text and sometimes losing
                 # the risk framing entirely (e.g. calling a risky clause "a standard rule") - see
-                # the chat discussion / ml/a7b_risk_explainer's CV+test breakdown. Safe/caution
-                # have 10x+ more training rows and held up on manual inspection.
+                # the chat discussion / ml/a7b_risk_explainer's CV+test breakdown. Safe/caution have
+                # 10x+ more training rows and held up on manual inspection, so they keep using it.
                 clause_types = [c.clause_type or "other" for c in operative]
                 gen_idx = [i for i, lvl in enumerate(risk_levels) if lvl != "risky"]
                 if gen_idx:
@@ -153,15 +154,24 @@ def run_pipeline(doc_id: str, data: bytes, store: DocumentStore) -> None:
                         c.risk_reason, c.consequence = e["risk_reason"], e["consequence"]
                 for i, c in enumerate(operative):
                     if risk_levels[i] == "risky":
-                        c.risk_reason = (
-                            "This clause was flagged as high risk. The automatic explanation "
-                            "generator isn't reliable yet for high-risk clauses, so please read "
-                            "the original clause text below carefully."
-                        )
-                        c.consequence = (
-                            "Consequence details aren't generated automatically for high-risk "
-                            "clauses yet - review the clause text directly or ask a legal professional."
-                        )
+                        # Gemini already produced risk_reason/consequence in the same call that
+                        # flagged this clause risky (see risk_classifier.py) - use those directly
+                        # instead of A7b, which is unreliable on this class. Only falls back to the
+                        # generic placeholder if Gemini didn't fire for this specific clause (no
+                        # API key, or the call failed and the local ensemble decided "risky" instead).
+                        reason, consequence = risk_results[i]["risk_reason"], risk_results[i]["consequence"]
+                        if reason and consequence:
+                            c.risk_reason, c.consequence = reason, consequence
+                        else:
+                            c.risk_reason = (
+                                "This clause was flagged as high risk, but an explanation could not "
+                                "be generated right now. Please read the original clause text below "
+                                "carefully."
+                            )
+                            c.consequence = (
+                                "Consequence details could not be generated for this clause - review "
+                                "the clause text directly or ask a legal professional."
+                            )
             else:
                 # A6 only predicts risk_level (see risk_classifier.py docstring); risk_reason/consequence
                 # free text is not generated yet. Say so honestly instead of showing stubs.assess_risk's

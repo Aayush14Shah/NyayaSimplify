@@ -156,15 +156,21 @@ def _load_rubric_prompt() -> tuple[str, str]:
             "", "The clause_type is given as input - use it to pick the rubric row.",
             "",
             'OUTPUT: one JSON object, keys in this order: "reasoning" (one short sentence naming the '
-            'rubric rule applied), "risk_level" ("safe"|"caution"|"risky"), "confidence" '
-            '("high"|"medium"|"low"). Return ONLY the JSON object, no markdown fences, no extra text.',
+            'rubric rule applied), "risk_level" ("safe"|"caution"|"risky"), "risk_reason" (one short '
+            "sentence for the tenant explaining WHY this risk_level was chosen - this is shown in the "
+            'app under "Why we flagged it"), "consequence" (one short sentence: what happens to the '
+            'tenant in practice if they don\'t comply with / this clause is enforced as written - shown '
+            'under "If you don\'t comply"), "confidence" ("high"|"medium"|"low"). Return ONLY the JSON '
+            "object, no markdown fences, no extra text.",
         ]
         system = "\n".join(lines)
 
         parts = ["Here are solved examples. Follow their format and strictness exactly.\n"]
         for i, ex in enumerate(fewshot, 1):
             out = ex["output"]
-            example_out = {"reasoning": out["reasoning"], "risk_level": out["risk_level"], "confidence": out["confidence"]}
+            example_out = {"reasoning": out["reasoning"], "risk_level": out["risk_level"],
+                            "risk_reason": out["risk_reason"], "consequence": out["consequence"],
+                            "confidence": out["confidence"]}
             parts.append(f"### EXAMPLE {i}\nclause_type: {ex['clause_type']}\nclause: {ex['original_clause']}\n"
                          f"OUTPUT\n{json.dumps(example_out, ensure_ascii=False)}\n")
         fewshot_block = "\n".join(parts)
@@ -183,10 +189,14 @@ def _gemini_http() -> httpx.Client:
 
 
 def _gemini_classify_one(text: str, clause_type: Optional[str]) -> Optional[Dict]:
-    """One Gemini call for one clause. Returns {"label", "confidence"} or None on ANY failure -
-    caller falls back to the local DistilBERT+TF-IDF ensemble for that clause. One quick retry
-    on a transient (429/5xx/network) error only - this runs in the user's wait path, not an
-    offline batch job, so no long exponential backoff here."""
+    """One Gemini call for one clause. Returns {"label", "confidence", "risk_reason", "consequence"}
+    or None on ANY failure - caller falls back to the local DistilBERT+TF-IDF ensemble for the label,
+    and to the generic "not available" placeholder for risk_reason/consequence (see pipeline.py).
+
+    Up to 3 attempts (2 retries) on a transient (429/5xx/network/bad-output) error, with a short
+    growing backoff (1s, 2s) - observed gemini-3.5-flash-lite return bursts of 2-3 consecutive 503s
+    in testing, so 1 retry was not always enough. Still bounded (not long exponential backoff like
+    an offline batch job) since this runs in the user's wait path."""
     key = (settings.gemini_api_key or "").strip()
     if not key:
         return None
@@ -195,21 +205,28 @@ def _gemini_classify_one(text: str, clause_type: Optional[str]) -> Optional[Dict
     body = {
         "systemInstruction": {"parts": [{"text": system}]},
         "contents": [{"role": "user", "parts": [{"text": user}]}],
-        "generationConfig": {"temperature": 0.0, "maxOutputTokens": 300, "responseMimeType": "application/json"},
+        "generationConfig": {"temperature": 0.0, "maxOutputTokens": 512, "responseMimeType": "application/json"},
     }
     url = _GEMINI_URL.format(model=settings.risk_gemini_model)
-    for attempt in range(2):
+    snippet = text[:60].replace("\n", " ")
+    max_attempts = 3
+    for attempt in range(max_attempts):
+        last = attempt == max_attempts - 1
         try:
             r = _gemini_http().post(url, headers={"x-goog-api-key": key}, json=body, timeout=15.0)
-        except httpx.HTTPError:
-            if attempt:
+        except httpx.HTTPError as e:
+            if last:
+                log.warning("gemini risk call failed (network, giving up) clause=%r: %s", snippet, e)
                 return None
-            time.sleep(1.0)
+            log.info("gemini risk call failed (network, retrying) clause=%r: %s", snippet, e)
+            time.sleep(1.0 * (attempt + 1))
             continue
         if r.status_code >= 400:
-            if r.status_code in (429, 500, 502, 503) and not attempt:
-                time.sleep(1.0)
+            if r.status_code in (429, 500, 502, 503) and not last:
+                log.info("gemini risk call HTTP %d (retrying) clause=%r", r.status_code, snippet)
+                time.sleep(1.0 * (attempt + 1))
                 continue
+            log.warning("gemini risk call HTTP %d (giving up) clause=%r", r.status_code, snippet)
             return None
         try:
             parts = r.json()["candidates"][0]["content"]["parts"]
@@ -217,9 +234,19 @@ def _gemini_classify_one(text: str, clause_type: Optional[str]) -> Optional[Dict
             data = json.loads(re.sub(r"^```(?:json)?\s*|\s*```$", "", raw.strip()))
             label = data.get("risk_level")
             if label not in GEMINI_LABELS:
-                return None
-            return {"label": label, "confidence": _CONFIDENCE_MAP.get(data.get("confidence"), 0.7)}
-        except (KeyError, IndexError, ValueError, json.JSONDecodeError):
+                raise ValueError(f"missing/invalid risk_level in {data!r}")
+            risk_reason = str(data.get("risk_reason") or "").strip() or None
+            consequence = str(data.get("consequence") or "").strip() or None
+            return {"label": label, "confidence": _CONFIDENCE_MAP.get(data.get("confidence"), 0.7),
+                    "risk_reason": risk_reason, "consequence": consequence}
+        except (KeyError, IndexError, ValueError, json.JSONDecodeError) as e:
+            # Most often a response truncated by maxOutputTokens (incomplete JSON) or a safety-filter
+            # block (no candidates/parts) - usually one-off, so worth the same retries as a 5xx.
+            if not last:
+                log.info("gemini risk call bad output (retrying) clause=%r: %s", snippet, e)
+                time.sleep(1.0 * (attempt + 1))
+                continue
+            log.warning("gemini risk call bad output (giving up) clause=%r: %s", snippet, e)
             return None
     return None
 
@@ -247,11 +274,13 @@ def _gemini_classify_batch(texts: List[str], clause_types: List[Optional[str]]) 
 
 def classify_with_scores(texts: List[str], clause_types: Optional[List[str]] = None,
                           top_k: int = 3, batch_size: int = 16) -> List[Dict]:
-    """One dict per input: {"label", "confidence", "top3", "ensemble"}.
+    """One dict per input: {"label", "confidence", "top3", "ensemble", "risk_reason", "consequence"}.
 
     "label"/"confidence" reflect Gemini's call when available, else the local OR-ensemble's;
     "top3" is always DistilBERT's own distribution (so the app can still show its full confidence
-    breakdown); "ensemble" records what each member said, for debugging/audit.
+    breakdown); "ensemble" records what each member said, for debugging/audit. "risk_reason"/
+    "consequence" are Gemini's own one-sentence explanations when it succeeded, else None - see
+    pipeline.py for how the risky-clause fallback placeholder uses (or doesn't need) these.
     """
     load()
     tok, model, device, torch = _state["tok"], _state["model"], _state["device"], _state["torch"]
@@ -296,6 +325,8 @@ def classify_with_scores(texts: List[str], clause_types: Optional[List[str]] = N
                 "top3": top,
                 "ensemble": {"baseline": baseline_label, "distilbert": distilbert_label,
                              "gemini": gem["label"] if gem else None},
+                "risk_reason": gem["risk_reason"] if gem else None,
+                "consequence": gem["consequence"] if gem else None,
             })
     return out
 
