@@ -190,27 +190,4 @@ export const api = {
       followUpQuestions: data.follow_up_questions ?? [],
     };
   },
-
-  // ---- Document history ---------------------------------------------------
-  // NOTE: the backend has no list/persistence endpoint yet (A8's store is in-memory
-  // and single-document only - see Master Doc's "History" module, not yet built).
-  // This stays on mock data regardless of USE_MOCKS until that lands.
-  async getDocuments() {
-    if (USE_MOCKS) {
-      await delay(500);
-      return mockDocuments;
-    }
-    const { data } = await apiClient.get('/documents');
-    return data;
-  },
-
-  // ---- Delete a document ---------------------------------------------------
-  // Same caveat as getDocuments: no backend endpoint yet.
-  async deleteDocument(documentId: string): Promise<void> {
-    if (USE_MOCKS) {
-      await delay(300);
-      return;
-    }
-    await apiClient.delete(`/documents/${documentId}`);
-  },
 };
