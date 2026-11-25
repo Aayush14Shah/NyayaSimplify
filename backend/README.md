@@ -1,7 +1,9 @@
-# NyayaSimplify backend (A8 skeleton + A3/A4)
+# NyayaSimplify backend (A8 + A3/A4/A5/A6/A7)
 
-FastAPI service. Right now: real OCR (A3) + real clause segmentation (A4) + **stub** classifier/risk/simplifier/Q&A
-so the React app can run end-to-end. Every stub sits behind the same signature the real model will have.
+FastAPI service. OCR (A3), clause segmentation (A4), clause classifier (A5), risk classifier (A6), simplifier (A7),
+and the risk-explanation generator (A7b) all have trained models; each has an independent `stub`/`real` toggle
+(see `.env.example`) so you can run the app end-to-end without any weights, then flip services to `real` one at a
+time as you get their trained models (see **Model weights** below).
 
 ## Run
 
@@ -15,7 +17,7 @@ so the React app can run end-to-end. Every stub sits behind the same signature t
     uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
     # Swagger UI: http://localhost:8000/docs      Contract: docs/openapi.json
 
-    pytest -q          # 21 tests; OCR tests auto-skip if tesseract is missing
+    pytest -q          # 73 tests (always run in stub mode, see Model weights below); OCR tests auto-skip if tesseract is missing
 
 ## Calling it from the phone (React Native)
 `localhost` on a phone is the phone itself. Use your laptop's LAN IP (`http://192.168.x.x:8000`) - both on the same
@@ -34,14 +36,37 @@ Wi-Fi. Android *emulator*: `http://10.0.2.2:8000`. Multipart upload field name i
 Errors are always `{"error": {"code": "...", "message": "..."}}`.
 
 ## Where the real models plug in (services/pipeline.py)
-| Stage | Replace | With (owner module) |
-|---|---|---|
-| classifying | `stubs.classify_clause` | A5 DistilBERT wrapper |
-| assessing_risk | `stubs.assess_risk` | A6 DistilBERT wrapper |
-| simplifying | `stubs.simplify` | A7 Flan-T5 + LoRA wrapper |
-| indexing / chat | `stubs.answer_question` | A9 embeddings + FAISS + BM25 |
+| Stage | Env toggle | Service module | Trained in |
+|---|---|---|---|
+| classifying | `NYAYA_CLAUSE_CLASSIFIER` | `services/clause_classifier.py` (A5 DistilBERT) | `ml/a5_clause_classifier/a5_train.py` |
+| assessing_risk | `NYAYA_RISK_CLASSIFIER` | `services/risk_classifier.py` (A6 DistilBERT + Gemini ensemble) | `ml/a6_risk_classifier/a6_train.py` |
+| simplifying | `NYAYA_SIMPLIFIER` | `services/simplifier.py` (A7 Flan-T5 + LoRA) | `ml/a7_simplification/A7_Colab_Training.ipynb` |
+| risk reason/consequence | `NYAYA_RISK_EXPLAINER` | part of `services/risk_classifier.py` (A7b Flan-T5 + LoRA) | `ml/a7b_risk_explainer/A7b_Colab_Training.ipynb` |
+| indexing / chat | `NYAYA_CHAT_MODE` | `services/chat_service.py` (A9, hosted LLM, not a local model) | — |
 
-Flip `NYAYA_ML_MODE=real` only when all of the above are real; the app shows a banner while it says `stub`.
+Each stage toggles independently between `stub` and `real` — there's no single `NYAYA_ML_MODE` switch that gates
+all of them; `NYAYA_ML_MODE` only affects OCR/segmentation and the `/health` banner. See **Model weights** for how
+to get the trained files `real` mode needs.
+
+## Model weights (why a fresh clone defaults to stub)
+Trained weights are **not committed to git** (`backend/models/` is gitignored — they're hundreds of MB, and binary
+blobs don't belong in a git history that's still actively rebased/merged across branches). This means:
+- A fresh clone works out of the box in `stub` mode (the default in `.env.example`) — no setup needed.
+- `real` mode for any service requires that service's trained files to exist locally first, in the path its
+  `*_MODEL_DIR` env var points to (defaults shown commented-out in `.env.example`):
+
+| Service | Expected local path | How to get it |
+|---|---|---|
+| Clause classifier (A5) | `backend/models/clause_classifier/` | run `ml/a5_clause_classifier/a5_train.py`, copy its output model dir here |
+| Risk classifier (A6) | `backend/models/risk_classifier/` | run `ml/a6_risk_classifier/a6_train.py`, copy its output model dir here |
+| Simplifier (A7) | `backend/models/simplifier/` | run `ml/a7_simplification/A7_Colab_Training.ipynb` (GPU/Colab recommended), copy the LoRA adapter here |
+| Risk explainer (A7b) | `backend/models/risk_explainer/` | run `ml/a7b_risk_explainer/A7b_Colab_Training.ipynb`, copy the LoRA adapter here |
+
+Setting a service's env toggle to `real` without its model files present fails fast at startup/first request rather
+than silently falling back to stub — if you hit that, either train the model (above) or set the toggle back to
+`stub`. This project doesn't currently publish pre-trained weights anywhere (no HF Hub / Git LFS / release asset) —
+if you need `real` mode on a second machine without retraining, that's a gap to revisit, not something this setup
+solves today.
 
 ## Rules
 * `sample_texts/synthetic_agreement.txt` is a **test fixture only**. It must never enter the dataset (Master Doc golden rule:
