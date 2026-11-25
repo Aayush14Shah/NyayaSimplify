@@ -18,7 +18,7 @@ import type {
 import { apiClient, API_BASE_URL } from './apiClient';
 import { mockDocuments } from '@/mock/mockData';
 
-const USE_MOCKS = process.env.EXPO_PUBLIC_USE_MOCK !== 'false';
+export const USE_MOCKS = process.env.EXPO_PUBLIC_USE_MOCK !== 'false';
 console.log('[API]', USE_MOCKS ? 'MOCK DATA' : `REAL BACKEND @ ${API_BASE_URL}`);
 
 // Small helper to simulate network delay when using mocks
