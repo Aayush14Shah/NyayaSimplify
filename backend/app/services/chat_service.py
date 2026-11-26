@@ -8,7 +8,9 @@ Any failure (no API key, timeout, bad JSON, provider error) falls back to the ke
 chat screen never breaks. Provider is chosen by NYAYA_CHAT_PROVIDER (groq | gemini); the key lives
 in NYAYA_GROQ_API_KEY / NYAYA_GEMINI_API_KEY (backend/.env).
 
-Privacy: clause text and questions are sent to the provider but are never logged here.
+Privacy: clause text and questions are sent to the provider but are never logged here. Questions
+and chat history are run through app/services/pii_redactor.py before that happens, same as a
+clause's original_clause text in pipeline.py.
 """
 from __future__ import annotations
 
@@ -26,7 +28,7 @@ import httpx
 
 from app.config import settings
 from app.schemas import Clause, ChatTurn, KeyTerms
-from app.services import stubs
+from app.services import pii_redactor, stubs
 
 log = logging.getLogger(__name__)
 
@@ -468,7 +470,10 @@ def answer(
     focus_clause_id: Optional[int] = None,
     reading_level: Optional[str] = None,
 ) -> ChatResult:
-    question = question.strip()
+    # Same PII redaction pipeline.py applies to clause text (app/services/pii_redactor.py) -
+    # a typed question/history turn is exactly as capable of carrying a phone/Aadhaar/PAN/email
+    # as the agreement itself, and this is what actually leaves the app to an external LLM.
+    question = pii_redactor.redact(question.strip())
     canned = small_talk(question, language)
     if canned is not None:
         return canned
@@ -481,7 +486,7 @@ def answer(
 
     messages: List[Message] = [{"role": "system", "content": build_system_prompt(language, reading_level)}]
     for turn in list(history)[-settings.chat_history_turns:]:
-        content = turn.content.strip()[:MAX_TURN_CHARS]
+        content = pii_redactor.redact(turn.content.strip())[:MAX_TURN_CHARS]
         if content:
             messages.append({"role": turn.role, "content": content})
     messages.append({"role": "user", "content": build_user_prompt(question, context, key_terms, focus)})
