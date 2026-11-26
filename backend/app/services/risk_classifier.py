@@ -30,6 +30,12 @@ without them. Input is English clause text (both local models were trained on En
 
 A6 predicts risk_level only. risk_reason and consequence (the "why" and "if you don't comply"
 text shown in the app) are still produced by stubs.assess_risk / risk_explainer.py - see pipeline.py.
+
+Note for future contributors: this module looks like clause_classifier.py/simplifier.py (same
+model_dir()/load()/_state/_lock shape) but is NOT a drop-in peer - it's the only one of the three
+that makes a network call (Gemini) in the user's wait path, with its own retry/timeout/fallback
+logic those two don't need. Don't assume changes that are safe there (e.g. dropping the lazy-import
+guard, or how `load()`'s failure is handled) are safe here too.
 """
 from __future__ import annotations
 
