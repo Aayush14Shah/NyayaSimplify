@@ -15,9 +15,14 @@ time as you get their trained models (see **Model weights** below).
     pip install -r requirements.txt
     cp .env.example .env
     uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
-    # Swagger UI: http://localhost:8000/docs      Contract: docs/openapi.json
+    # Swagger UI: http://localhost:8000/docs      Contract: docs/openapi.json (regenerate with
+    # `python -m scripts.export_openapi` after changing any route/schema - test_openapi_contract.py
+    # fails the suite if this file drifts from the live schema again)
 
-    pytest -q          # 73 tests (always run in stub mode, see Model weights below); OCR tests auto-skip if tesseract is missing
+    pytest -q          # OCR tests auto-skip if tesseract is missing; clause/risk/simplifier/risk-explainer
+                        # real-mode tests (and the all-real pipeline test) auto-skip if backend/models/*
+                        # isn't present - see Model weights below and Testing real mode further down.
+                        # `-ra` (pytest.ini) always prints *why* anything skipped.
 
 ## Calling it from the phone (React Native)
 `localhost` on a phone is the phone itself. Use your laptop's LAN IP (`http://192.168.x.x:8000`) - both on the same
@@ -67,6 +72,17 @@ than silently falling back to stub — if you hit that, either train the model (
 `stub`. This project doesn't currently publish pre-trained weights anywhere (no HF Hub / Git LFS / release asset) —
 if you need `real` mode on a second machine without retraining, that's a gap to revisit, not something this setup
 solves today.
+
+## Testing real mode
+`tests/test_clause_classifier.py`, `test_risk_classifier.py`, `test_simplifier.py`, `test_risk_explainer.py`
+each load their real trained model and check known predictions; `tests/test_pipeline_real.py` runs the
+*whole* pipeline (A5+A6+A7+A7b together) through `/v1/documents` in real mode, not each service in
+isolation. All five auto-skip (via `pytest.importorskip` + each service's own `model_dir()`) if the model
+files or torch/transformers/peft aren't present - so on a fresh clone (see **Model weights** above) these
+simply don't run, with no failure. `pytest.ini`'s `-ra` makes that skip, and its reason, show up in the
+default `pytest -q` output instead of just vanishing from the pass count.
+There's no CI in this repo (yet) to catch real-mode regressions automatically either way - these tests
+only mean something on a machine (like this one) that actually has `backend/models/*` populated.
 
 ## Rules
 * `sample_texts/synthetic_agreement.txt` is a **test fixture only**. It must never enter the dataset (Master Doc golden rule:
