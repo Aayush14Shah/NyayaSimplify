@@ -8,7 +8,12 @@ Design notes
   * Digital PDFs already contain text -> read it directly with PyMuPDF (100% accurate, instant).
     Only pages with no usable text layer (scans) are rasterised and sent to Tesseract.
   * Preprocessing is optional and switchable (settings.ocr_preprocess) because on clean, well-lit
-    photos Tesseract's own binarisation can beat ours. Measure both on your real samples.
+    photos Tesseract's own binarisation can beat ours. Measure on your real samples.
+    Default is "auto": run the raw image AND two preprocessing variants (adaptive threshold,
+    Otsu threshold) and keep whichever Tesseract itself scores higher confidence - cheap (OCR
+    runs once per document, not per clause) and can never score worse than picking one fixed
+    strategy blindly. Confirmed worth it on a real stamped/notarised scan where our adaptive
+    threshold + deskew scored 10-25 confidence points WORSE than the raw image on every page.
   * Tesseract is called ONCE per page via image_to_data, so we get text *and* word confidences.
 """
 from __future__ import annotations
@@ -88,18 +93,34 @@ def _deskew(gray: np.ndarray, max_angle: float = 8.0, step: float = 0.5) -> np.n
     return cv2.warpAffine(gray, m, (W, H), flags=cv2.INTER_CUBIC, borderValue=255)
 
 
-def preprocess(img_bgr: np.ndarray) -> np.ndarray:
-    """grayscale -> upscale small images -> denoise -> deskew -> adaptive threshold (handles shadows)."""
+def _gray_deskewed(img_bgr: np.ndarray) -> np.ndarray:
+    """Shared first half of both preprocessing variants: grayscale -> upscale small images ->
+    denoise -> deskew. The two variants below only differ in the final thresholding step."""
     gray = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2GRAY)
     h, w = gray.shape
     if w < 1600:  # Tesseract likes ~300 DPI; small phone thumbnails need upscaling
         s = 1600 / w
         gray = cv2.resize(gray, None, fx=s, fy=s, interpolation=cv2.INTER_CUBIC)
     gray = cv2.medianBlur(gray, 3)
-    gray = _deskew(gray)
+    return _deskew(gray)
+
+
+def preprocess(img_bgr: np.ndarray) -> np.ndarray:
+    """-> adaptive threshold: a per-region threshold that handles shadows/uneven lighting well,
+    at the cost of blocky artifacts on scans that didn't need that per-region adjustment."""
+    gray = _gray_deskewed(img_bgr)
     return cv2.adaptiveThreshold(
         gray, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C, cv2.THRESH_BINARY, blockSize=41, C=15
     )
+
+
+def preprocess_otsu(img_bgr: np.ndarray) -> np.ndarray:
+    """-> a single global threshold picked automatically from the image's whole brightness
+    histogram. No blocky artifacts, but it only works well when lighting is even - exactly
+    the case where preprocess()'s per-region adaptive threshold can lose to plain Tesseract
+    binarisation. Tried as a third candidate in _ocr_best() alongside raw/adaptive."""
+    gray = _gray_deskewed(img_bgr)
+    return cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY | cv2.THRESH_OTSU)[1]
 
 
 # --------------------------------------------------------------------------- tesseract
@@ -138,6 +159,33 @@ def _ocr_array(img: np.ndarray, lang: str) -> Tuple[str, Optional[float]]:
     return "\n".join(out), mean_conf
 
 
+def _ocr_best(img: np.ndarray, lang: str) -> Tuple[str, Optional[float]]:
+    """Run OCR on the raw image and two preprocessing variants (adaptive threshold, Otsu
+    threshold - see preprocess()/preprocess_otsu() for when each tends to win), keep whichever
+    scores the highest Tesseract confidence. A None confidence (Tesseract found no text at
+    all) always loses to any real score. Cheap (OCR runs once per document, not per clause)
+    and by construction can never score worse than picking one fixed strategy blindly."""
+    results = [_ocr_array(variant, lang) for variant in (img, preprocess(img), preprocess_otsu(img))]
+    scored = [(text, conf) for text, conf in results if conf is not None]
+    if not scored:
+        return results[0]  # all three found nothing - return the raw-image attempt
+    return max(scored, key=lambda r: r[1])
+
+
+def _ocr_page(img: np.ndarray, lang: str, preprocess_img: Optional[bool]) -> Tuple[str, Optional[float]]:
+    """preprocess_img=True/False forces that mode (dev A/B testing); None defers to
+    settings.ocr_preprocess ("auto" tries both and keeps the higher-confidence result)."""
+    if preprocess_img is True:
+        return _ocr_array(preprocess(img), lang)
+    if preprocess_img is False:
+        return _ocr_array(img, lang)
+    if settings.ocr_preprocess == "on":
+        return _ocr_array(preprocess(img), lang)
+    if settings.ocr_preprocess == "off":
+        return _ocr_array(img, lang)
+    return _ocr_best(img, lang)
+
+
 def _decode_image(data: bytes) -> np.ndarray:
     # cv2.imdecode honours EXIF orientation, so sideways phone photos come out upright.
     img = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)
@@ -148,15 +196,14 @@ def _decode_image(data: bytes) -> np.ndarray:
 
 def ocr_image_bytes(data: bytes, lang: Optional[str] = None, preprocess_img: Optional[bool] = None) -> OCRResult:
     lang = lang or settings.tesseract_lang
-    do_pre = settings.ocr_preprocess if preprocess_img is None else preprocess_img
     img = _decode_image(data)
-    text, conf = _ocr_array(preprocess(img) if do_pre else img, lang)
+    text, conf = _ocr_page(img, lang, preprocess_img)
     return OCRResult(pages=[text], confidence=conf, method="ocr", lang=lang)
 
 
 # --------------------------------------------------------------------------- pdf
 
-def _extract_pdf(data: bytes, lang: str, do_pre: bool) -> OCRResult:
+def _extract_pdf(data: bytes, lang: str, preprocess_img: Optional[bool]) -> OCRResult:
     try:
         doc = fitz.open(stream=data, filetype="pdf")
     except Exception as e:
@@ -178,7 +225,7 @@ def _extract_pdf(data: bytes, lang: str, do_pre: bool) -> OCRResult:
         pix = page.get_pixmap(dpi=settings.pdf_render_dpi, alpha=False)
         img = np.frombuffer(pix.samples, dtype=np.uint8).reshape(pix.height, pix.width, pix.n)
         img = cv2.cvtColor(img, cv2.COLOR_RGB2BGR) if pix.n == 3 else cv2.cvtColor(img, cv2.COLOR_GRAY2BGR)
-        t, c = _ocr_array(preprocess(img) if do_pre else img, lang)
+        t, c = _ocr_page(img, lang, preprocess_img)
         pages.append(t)
         used_ocr = True
         if c is not None:
@@ -194,7 +241,6 @@ def _extract_pdf(data: bytes, lang: str, do_pre: bool) -> OCRResult:
 def extract_text(data: bytes, lang: Optional[str] = None, preprocess_img: Optional[bool] = None) -> OCRResult:
     """Detect PDF vs image by magic bytes (never trust the filename / content-type from a phone)."""
     lang = lang or settings.tesseract_lang
-    do_pre = settings.ocr_preprocess if preprocess_img is None else preprocess_img
     if data[:5] == b"%PDF-":
-        return _extract_pdf(data, lang, do_pre)
-    return ocr_image_bytes(data, lang, do_pre)
+        return _extract_pdf(data, lang, preprocess_img)
+    return ocr_image_bytes(data, lang, preprocess_img)

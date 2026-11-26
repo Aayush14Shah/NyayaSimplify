@@ -163,3 +163,11 @@ docs/ntg/
 generate_ppt.py
 
 backend/models/
+# ---------------------------------------------
+# 7. Backend ML Models (backend/models/)
+# ---------------------------------------------
+backend/models/
+backend/models/claude_classifier/
+backend/models/classifier/
+backend/models/risk_explainer/
+backend/models/simplifier/

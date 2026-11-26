@@ -30,6 +30,23 @@ def health():
     )
 
 
+def _log_chat_status() -> None:
+    # Printed once at import (= uvicorn startup) so a missing key is obvious, not a silent fallback.
+    from app.services import chat_service
+
+    provider = chat_service.active_provider()
+    if settings.chat_mode != "real":
+        msg = "Ask AI: chat_mode=stub (keyword answers only)"
+    elif provider:
+        msg = f"Ask AI: using {provider} ({settings.chat_model or chat_service.DEFAULT_MODELS[provider]})"
+    else:
+        msg = ("Ask AI: NO LLM KEY FOUND - set GEMINI_API_KEY or GROQ_API_KEY in backend/.env. "
+               "Falling back to keyword answers.")
+    print(msg, flush=True)
+
+
+_log_chat_status()
+
 app.include_router(documents.router)
 if settings.enable_dev_endpoints:
     app.include_router(dev.router)

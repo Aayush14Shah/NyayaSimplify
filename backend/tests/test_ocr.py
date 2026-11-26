@@ -71,6 +71,29 @@ def test_ocr_then_segmentation_on_synthetic_photo(angle, noise):
     print(f"\nangle={angle} noise={noise} conf={res.confidence} in {time.time() - t0:.1f}s")
 
 
+def test_auto_preprocess_beats_fixed_adaptive_on_low_contrast_scan():
+    """On a washed-out/overexposed photo (low-contrast, evenly-lit - the opposite of the
+    shadowed scan preprocess()'s adaptive threshold was written for), adaptive's blockiness
+    can tank Tesseract's confidence even though the raw image is still perfectly readable.
+    "auto" mode (the default - see ocr.py's module docstring) must not inherit that weakness
+    just because it's one of the three candidates it tries."""
+    img = Image.new("RGB", (1240, 900), (200, 200, 195))
+    d = ImageDraw.Draw(img)
+    d.multiline_text((90, 90), PAGE, fill=(160, 160, 155), font=_font(26), spacing=10)
+    arr = np.array(img).astype(np.float64)
+    arr = np.clip(arr + np.random.default_rng(1).normal(0, 6, arr.shape), 0, 255).astype(np.uint8)
+    img_arr = cv2.GaussianBlur(cv2.cvtColor(arr, cv2.COLOR_RGB2BGR), (3, 3), 0)
+
+    from app.services import ocr as ocr_module
+    _, conf_adaptive = ocr_module._ocr_array(ocr_module.preprocess(img_arr), "eng")
+    assert conf_adaptive is not None and conf_adaptive < 85  # confirms this scan stresses adaptive
+
+    ok, buf = cv2.imencode(".png", img_arr)  # lossless, so the ensemble sees the same pixels we just measured
+    res = extract_text(buf.tobytes())
+    assert res.confidence is not None and res.confidence > conf_adaptive + 10
+    assert "terminate" in res.text.lower()
+
+
 def test_scanned_pdf_uses_ocr_path():
     png = _render_page(PAGE)
     doc = fitz.open()

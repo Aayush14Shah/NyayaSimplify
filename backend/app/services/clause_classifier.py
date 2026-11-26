@@ -59,7 +59,11 @@ def classify_with_scores(texts: List[str], top_k: int = 3, batch_size: int = 16)
     out: List[Dict] = []
     for i in range(0, len(texts), batch_size):
         chunk = [t if isinstance(t, str) and t.strip() else " " for t in texts[i:i + batch_size]]
-        enc = tok(chunk, truncation=True, max_length=MAX_LEN, padding=True, return_tensors="pt")
+        # return_token_type_ids=False: the model folder ships a BertTokenizer (see tokenizer_config.json)
+        # but a DistilBERT model, and DistilBertForSequenceClassification.forward() rejects
+        # token_type_ids (DistilBERT has no segment embeddings).
+        enc = tok(chunk, truncation=True, max_length=MAX_LEN, padding=True, return_tensors="pt",
+                  return_token_type_ids=False)
         enc = {k: v.to(device) for k, v in enc.items()}
         with torch.no_grad():
             probs = torch.softmax(model(**enc).logits, dim=-1).cpu()

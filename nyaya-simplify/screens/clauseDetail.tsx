@@ -15,6 +15,7 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 
+import { AiGeneratedTag } from '@/components/AiGeneratedTag';
 import { PressableScale } from '@/components/PressableScale';
 import { ReadingLevelBadge } from '@/components/ReadingLevelBadge';
 import { RiskBadge } from '@/components/RiskBadge';
@@ -103,8 +104,9 @@ export default function ClauseDetailScreen() {
     router.push({
       pathname: '/chat' as any,
       params: {
+        // No pre-filled English text: the chat shows a clause banner with one-tap,
+        // translated questions and sends this clause id with every question.
         documentId: currentDocument.id,
-        prefill: `Tell me more about the "${CLAUSE_TYPE_LABELS[clause.clauseType]}" clause (clause ${clause.id})`,
         highlightClauseId: String(clause.id),
       },
     });
@@ -184,6 +186,7 @@ export default function ClauseDetailScreen() {
               as {meta.label.toLowerCase()}
             </Text>
           </Text>
+          <AiGeneratedTag style={styles.aiTag} />
           <Text style={styles.sectionBody}>{clause.riskReason}</Text>
         </View>
 
@@ -203,6 +206,7 @@ export default function ClauseDetailScreen() {
             />{' '}
             If you sign as-is
           </Text>
+          <AiGeneratedTag style={styles.aiTag} />
           <Text style={styles.sectionBody}>{clause.consequence}</Text>
         </View>
 
@@ -347,6 +351,9 @@ const styles = StyleSheet.create({
     fontSize: FontSize.md,
     lineHeight: 24,
     color: Colors.text,
+  },
+  aiTag: {
+    marginTop: -4,
   },
 
   simplified: {

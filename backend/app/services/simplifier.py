@@ -23,6 +23,7 @@ from pathlib import Path
 from typing import Dict, List, Tuple
 
 from app.config import settings
+from app.services import consistency_guard
 
 log = logging.getLogger("nyaya.simplifier")
 
@@ -57,7 +58,11 @@ def load() -> None:
         from transformers import AutoModelForSeq2SeqLM, AutoTokenizer
 
         d = model_dir()
-        tok = AutoTokenizer.from_pretrained(d)  # adapter folder also carries the tokenizer (see a7_train.py)
+        # adapter folder also carries the tokenizer (see a7_train.py). extra_special_tokens={} is an
+        # override, not a preference: the adapters were exported by an older transformers that wrote
+        # that field as a list, which transformers 4.57 (installed here) rejects when building the
+        # tokenizer. The T5 extra_id tokens still come from the folder's tokenizer.json.
+        tok = AutoTokenizer.from_pretrained(d, extra_special_tokens={})
         base = AutoModelForSeq2SeqLM.from_pretrained(settings.simplifier_base_model)
         model = PeftModel.from_pretrained(base, d)
         device = "cuda" if torch.cuda.is_available() else "cpu"
@@ -89,6 +94,9 @@ def simplify_texts(texts: List[str]) -> List[Dict[str, str]]:
     out = []
     for i in range(len(clean)):
         row = flat_outputs[i * len(LEVELS):(i + 1) * len(LEVELS)]
+        # Deterministic post-generation repair for known failure modes (digit hallucination,
+        # invented dates, landlord/tenant role swap) - see consistency_guard.py.
+        row = [consistency_guard.repair(clean[i], text) for text in row]
         out.append(dict(zip(LEVELS, row)))
     return out
 

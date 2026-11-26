@@ -67,13 +67,40 @@ _THAT_START = re.compile(
     r"^\s*.{0,12}?"
     r"(?:"
     r"(?:\bThat\b|\bThal\b)\s+(?:the|said|Orginal|Original|Licensee|Licensor|by|leave)\b|"
-    r"\b(?:The\s+)?License[ec]\s+s[ht]all\b|"
-    r"\b(?:The\s+)?Licens[ao]r\s+s[ht]all\b|"
-    r"\b(?:If|It)\s+(?:however|threugh|through|being\s+the\s+express)\b|"
+    r"\bThat(?:the|he)\b|"  # OCR drops the space: "Thatthe Original agreement..." / "Thathe said premises..."
+    # OCR dropping the space between words is a recurring failure, not a one-off (it's what
+    # broke "That the" above too) - so the same two trigger phrases also need a zero-space
+    # variant: "Licensorshall"/"TheLicensorshall" and "Licenseeshall"/"TheLicenseeshall".
+    r"\b(?:The\s*)?License[ec]\s*s[ht]all\b|"
+    r"\b(?:The\s*)?Licens[ao]r\s*s[ht]all\b|"
+    r"\b(?:If|It|tt)\s+(?:however|threugh|through|being\s+the\s+express)\b|"
     r"\d{1,2}[:.]\s*(?:Tha\.|That|The|Licensee|Licensor)\b"
     r")",
     re.I,
 )
+
+# A numbered clause marker surviving mid-line instead of starting its own line, because OCR
+# dropped the paragraph break before it (seen on a real document: "...towards maintenance of
+# property. 11. It is hereby agreed that...", where "10." and "12." both started a fresh line
+# normally but "11." didn't and ended up glued onto the end of clause 10's text). Requiring the
+# marker to sit right after sentence-ending punctuation - not just anywhere in the line - keeps
+# this as targeted a signal as the line-start anchor every other style relies on: it won't fire on
+# "Rs. 10.5%" (the digit right after the dot fails the (?!\d) check) or on a clause quoting
+# "Section 11" in its own body text (no sentence boundary right before "11").
+_MIDLINE_MARKER = re.compile(r"(?<=[.;:])\s+(\d{1,2})[.)](?!\d)\s+(?=[A-Za-z])")
+
+
+def _split_midline_markers(lines: List[str]) -> List[str]:
+    """Break a line at every _MIDLINE_MARKER match so the normal line-start marker matching
+    below can pick the recovered number up like any other clause start."""
+    out: List[str] = []
+    for ln in lines:
+        pos = 0
+        for m in _MIDLINE_MARKER.finditer(ln):
+            out.append(ln[pos:m.start(1)])
+            pos = m.start(1)
+        out.append(ln[pos:])
+    return out
 
 
 @dataclass
@@ -196,6 +223,7 @@ def _merged_candidates(lines: List[str]) -> List[Tuple[int, int, int]]:
 
 
 def _segment_numbered(lines: List[str], warnings: List[str]) -> Optional[List[Segment]]:
+    lines = _split_midline_markers(lines)
     best_chain, best_gaps = _longest_valid_chain(_merged_candidates(lines))
     if len(best_chain) < MIN_NUMBERED_CLAUSES:
         return None
@@ -214,12 +242,62 @@ def _segment_numbered(lines: List[str], warnings: List[str]) -> Optional[List[Se
     if len(pre) >= MIN_SEGMENT_CHARS:
         segs.append(Segment("preamble", None, pre))
 
+    recovered = 0
+    recovered_numbered = 0
     for k, (idx, num, col) in enumerate(best_chain):
         end = best_chain[k + 1][0] if k + 1 < len(best_chain) else len(lines)
-        body = [lines[idx][col:]] + lines[idx + 1:end]
-        text = _join(body)
-        if len(text) >= MIN_SEGMENT_CHARS:
-            segs.append(Segment("clause", str(num), text))
+        # Recover additional clause starts inside this gap that the main chain above missed -
+        # either because OCR destroyed the number marker entirely but the clause-opening language
+        # survived (_THAT_START, recovered as "number unknown"), or because the marker itself
+        # survived but the running count had already drifted too far from an earlier run of
+        # corrupted markers for the chain's own +2 gap tolerance to accept it (recovered as its
+        # own real number, since it's right there to read - e.g. clauses 9/10/11/12/13 on a real
+        # document whose 6/7/8 markers were OCR-corrupted into symbols/wrong digits).
+        # Requiring a style-matched number to strictly exceed the last one accepted in THIS gap -
+        # not just any digit-like line start - is what stops a nested sub-list inside a clause's
+        # own body ("1. Electricity... 2. Water...", which restarts from 1) from being mistaken
+        # for a new clause: such a restart is never greater than the clause number already
+        # reached by this point in the document.
+        inner: List[Tuple[int, Optional[int]]] = []
+        last_known = num
+        for i in range(idx + 1, end):
+            ln = lines[i]
+            parsed = None
+            for style in _STYLE_PRIORITY:
+                m = _STYLES[style].match(ln)
+                if m:
+                    fixed = _FIXED_NUMBER.get(style)
+                    parsed = fixed if fixed is not None else int(m.group(1))
+                    break
+            if parsed is not None and parsed > last_known:
+                inner.append((i, parsed))
+                last_known = parsed
+            elif _THAT_START.search(ln):
+                inner.append((i, None))
+
+        bounds = [idx] + [i for i, _ in inner]
+        labels: List[Optional[int]] = [num] + [n for _, n in inner]
+        for j, bidx in enumerate(bounds):
+            bend = bounds[j + 1] if j + 1 < len(bounds) else end
+            body = [lines[bidx][col:] if j == 0 else lines[bidx]] + lines[bidx + 1:bend]
+            text = _join(body)
+            if len(text) >= MIN_SEGMENT_CHARS:
+                label = labels[j]
+                segs.append(Segment("clause", str(label) if label is not None else None, text))
+                if j > 0:
+                    recovered_numbered += label is not None
+                    recovered += label is None
+    if recovered:
+        warnings.append(
+            f"{recovered} additional clause boundary/boundaries were recovered from clause-opening "
+            "language rather than a number (OCR lost those markers entirely); their clause numbers are unknown."
+        )
+    if recovered_numbered:
+        warnings.append(
+            f"{recovered_numbered} additional clause boundary/boundaries were recovered mid-sequence - "
+            "their number marker was readable, but OCR had already lost enough earlier markers that the "
+            "running count couldn't confirm it automatically."
+        )
     return segs
 
 

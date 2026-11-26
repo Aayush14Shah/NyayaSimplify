@@ -12,7 +12,7 @@ import unicodedata
 
 from app.config import settings
 from app.schemas import Clause, DocStatus, DocumentResult, OCRInfo, Stage
-from app.services import clause_classifier, risk_classifier, simplifier, stubs
+from app.services import clause_classifier, pii_redactor, risk_classifier, risk_explainer, simplifier, stubs
 from app.services.ocr import OCRUnavailable, UnsupportedFile, extract_text
 from app.services.segmentation import segment_pages
 from app.store import DocumentStore
@@ -102,6 +102,13 @@ def run_pipeline(doc_id: str, data: bytes, store: DocumentStore) -> None:
             clauses.append(Clause(clause_id=cid, clause_number=s.clause_number, kind=s.kind, original_clause=s.text))
         operative = [c for c in clauses if c.kind == "clause"]
 
+        # Strip phone/email/Aadhaar/PAN out of clause bodies before anything else sees them - see
+        # pii_redactor.py. Applies to original_clause (what gets stored and shown) too, not just
+        # the model inputs, and runs ahead of the stub/real split below so it can't be bypassed by
+        # either mode.
+        for c in operative:
+            c.original_clause = pii_redactor.redact(c.original_clause)
+
         # ---- A5 / A6 / A7: swap stub -> real model wrappers here (keep signatures) ----
         store.update(doc_id, stage=Stage.classifying)
         if settings.clause_classifier == "real":
@@ -119,10 +126,59 @@ def run_pipeline(doc_id: str, data: bytes, store: DocumentStore) -> None:
         if settings.risk_classifier == "real":
             # Reuse the same OCR cleanup applied before A5 (see _normalize_for_classifier above).
             normalised_risk = [_normalize_for_classifier(c.original_clause) for c in operative]
-            risk_levels = risk_classifier.classify_texts(normalised_risk)
+            risk_results = risk_classifier.classify_with_scores(
+                normalised_risk, clause_types=[c.clause_type for c in operative])
+            risk_levels = [r["label"] for r in risk_results]
             for c, risk_level in zip(operative, risk_levels):
-                _, reason, consequence = stubs.assess_risk(c.original_clause, c.clause_type)
-                c.risk_level, c.risk_reason, c.consequence = risk_level, reason, consequence
+                c.risk_level = risk_level
+            if settings.risk_explainer == "real":
+                # Conditioned on A5's clause_type and A6's risk_level, which were just set above -
+                # see risk_explainer.py's module docstring for why (post-hoc rationalization of
+                # whatever label A5/A6 already produced, not independent reasoning).
+                #
+                # "risky" clauses are excluded from this generator specifically: the training set
+                # only has 24-28 risky rows, and inspecting the held-out test predictions showed it
+                # collapsing risk_reason/consequence into near-identical text and sometimes losing
+                # the risk framing entirely (e.g. calling a risky clause "a standard rule") - see
+                # the chat discussion / ml/a7b_risk_explainer's CV+test breakdown. Safe/caution have
+                # 10x+ more training rows and held up on manual inspection, so they keep using it.
+                clause_types = [c.clause_type or "other" for c in operative]
+                gen_idx = [i for i, lvl in enumerate(risk_levels) if lvl != "risky"]
+                if gen_idx:
+                    gen_clauses = [operative[i] for i in gen_idx]
+                    gen_types = [clause_types[i] for i in gen_idx]
+                    gen_levels = [risk_levels[i] for i in gen_idx]
+                    gen_texts = [normalised_risk[i] for i in gen_idx]
+                    explanations = risk_explainer.explain_texts(gen_texts, gen_types, gen_levels)
+                    for c, e in zip(gen_clauses, explanations):
+                        c.risk_reason, c.consequence = e["risk_reason"], e["consequence"]
+                for i, c in enumerate(operative):
+                    if risk_levels[i] == "risky":
+                        # Gemini already produced risk_reason/consequence in the same call that
+                        # flagged this clause risky (see risk_classifier.py) - use those directly
+                        # instead of A7b, which is unreliable on this class. Only falls back to the
+                        # generic placeholder if Gemini didn't fire for this specific clause (no
+                        # API key, or the call failed and the local ensemble decided "risky" instead).
+                        reason, consequence = risk_results[i]["risk_reason"], risk_results[i]["consequence"]
+                        if reason and consequence:
+                            c.risk_reason, c.consequence = reason, consequence
+                        else:
+                            c.risk_reason = (
+                                "This clause was flagged as high risk, but an explanation could not "
+                                "be generated right now. Please read the original clause text below "
+                                "carefully."
+                            )
+                            c.consequence = (
+                                "Consequence details could not be generated for this clause - review "
+                                "the clause text directly or ask a legal professional."
+                            )
+            else:
+                # A6 only predicts risk_level (see risk_classifier.py docstring); risk_reason/consequence
+                # free text is not generated yet. Say so honestly instead of showing stubs.assess_risk's
+                # "model is still being trained" message, which is wrong now that A6 is live.
+                for c in operative:
+                    c.risk_reason = "This risk level was predicted automatically; a detailed explanation isn't available yet."
+                    c.consequence = "Consequence details aren't generated yet for this clause."
         else:
             for c in operative:
                 c.risk_level, c.risk_reason, c.consequence = stubs.assess_risk(c.original_clause, c.clause_type)
@@ -140,6 +196,7 @@ def run_pipeline(doc_id: str, data: bytes, store: DocumentStore) -> None:
 
         log.info("A5 mode=%s labels=%s", settings.clause_classifier, [c.clause_type for c in operative])
         log.info("A6 mode=%s risk_levels=%s", settings.risk_classifier, [c.risk_level for c in operative])
+        log.info("A7b (risk_explainer) mode=%s", settings.risk_explainer)
         log.info("A7 mode=%s", settings.simplifier)
         # ---- A9: build the retrieval index here (embeddings + FAISS) ----
         store.update(doc_id, stage=Stage.indexing)

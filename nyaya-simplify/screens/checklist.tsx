@@ -28,12 +28,16 @@ import {
 } from '@/constants/theme';
 import {
   groupByPhase,
+  isRequiredStep,
   PHASES,
   type PhaseGroup,
   type PhaseId,
   type ProcessStep,
 } from '@/constants/checklistRules';
 import { useAppContext } from '@/contexts/AppContext';
+import { useStartNewAgreement } from '@/hooks/useStartNewAgreement';
+import { useTranslation, type TranslationKey } from '@/i18n';
+import { formatDate } from '@/services/historyStore';
 
 type ExpandedState = Record<string, boolean>;
 type PhasesCollapsed = Record<string, boolean>;
@@ -44,28 +48,56 @@ const PHASE_ACTION: Partial<
     PhaseId,
     {
       route: string;
-      label: string;
-      icon: 'calculator-outline' | 'business-outline';
+      label: TranslationKey;
+      icon: 'calculator-outline' | 'business-outline' | 'bag-check-outline';
     }
   >
 > = {
   phase_docs: {
     route: '/documents',
-    label: 'Open tracker & stamp-duty estimator',
+    label: 'checklist.phaseCtaDocs',
     icon: 'calculator-outline',
   },
   phase_authority: {
     route: '/register',
-    label: 'Open registration & verification guide',
+    label: 'checklist.phaseCtaRegister',
     icon: 'business-outline',
+  },
+  phase_pro: {
+    route: '/visit-kit',
+    label: 'checklist.phaseCtaKit',
+    icon: 'bag-check-outline',
   },
 };
 
 export default function ChecklistScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { journeyChecklist, toggleJourneyStep, resetJourneyChecklist } =
-    useAppContext();
+  const { t } = useTranslation();
+  const {
+    journeyChecklist,
+    toggleJourneyStep,
+    resetJourneyChecklist,
+    journeyAgreement,
+    currentDocument,
+    history,
+    openFromHistory,
+  } = useAppContext();
+  const startNewAgreement = useStartNewAgreement();
+
+  // ---- Which agreement this checklist tracks -------------------------------
+  const agreementOpenable =
+    !!journeyAgreement &&
+    (currentDocument?.id === journeyAgreement.id ||
+      history.some((e) => e.id === journeyAgreement.id));
+  const openAgreement = async () => {
+    if (!journeyAgreement) return;
+    if (currentDocument?.id === journeyAgreement.id) {
+      router.push('/results');
+      return;
+    }
+    if (await openFromHistory(journeyAgreement.id)) router.push('/results');
+  };
 
   // ---- Per-phase collapse/expand (the 6 phase headers are collapsible) ----
   const [phasesCollapsed, setPhasesCollapsed] = useState<PhasesCollapsed>({});
@@ -90,8 +122,10 @@ export default function ChecklistScreen() {
   );
 
   // ---- Counters for progress bar ------------------------------------------
-  const totalCount = processSteps.length;
-  const completedCount = processSteps.filter((s) => s.completed).length;
+  // Phase 5 is optional — it is shown but not counted.
+  const requiredSteps = processSteps.filter(isRequiredStep);
+  const totalCount = requiredSteps.length;
+  const completedCount = requiredSteps.filter((s) => s.completed).length;
   const progressPct = totalCount === 0 ? 0 : (completedCount / totalCount) * 100;
 
   // ---- Handlers -----------------------------------------------------------
@@ -103,15 +137,6 @@ export default function ChecklistScreen() {
     resetJourneyChecklist();
   };
 
-  const openFinder = (mode: 'notary' | 'registrar' | 'police') => {
-    // R11 will be the Notary/Registration/Police station finder screen.
-    // For now, pass a route param so R11 can pre-select the category.
-    router.push({
-      pathname: '/finder' as any,
-      params: { mode },
-    });
-  };
-
   /** CTA card under Phases 3 & 4 that opens their dedicated helper screen. */
   const renderPhaseAction = (phaseId: PhaseId) => {
     const action = PHASE_ACTION[phaseId];
@@ -121,10 +146,10 @@ export default function ChecklistScreen() {
         style={styles.phaseCta}
         onPress={() => router.push(action.route as any)}
         accessibilityRole="button"
-        accessibilityLabel={action.label}
+        accessibilityLabel={t(action.label)}
       >
         <Ionicons name={action.icon} size={16} color="#FFFFFF" />
-        <Text style={styles.phaseCtaText}>{action.label}</Text>
+        <Text style={styles.phaseCtaText}>{t(action.label)}</Text>
         <Ionicons name="chevron-forward" size={16} color="#FFFFFF" />
       </PressableScale>
     );
@@ -144,9 +169,9 @@ export default function ChecklistScreen() {
           <Ionicons name="arrow-back" size={24} color={Colors.text} />
         </Pressable>
         <View style={styles.headerText}>
-          <Text style={styles.headerTitle}>Sign-Safe Checklist</Text>
+          <Text style={styles.headerTitle}>{t('checklist.headerTitle')}</Text>
           <Text style={styles.headerSubtitle}>
-            From scan → sign → move-in
+            {t('checklist.headerSubtitle')}
           </Text>
         </View>
         <Pressable
@@ -170,13 +195,52 @@ export default function ChecklistScreen() {
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
+        {/* ---- Which agreement this checklist is for ------------------------- */}
+        <View style={styles.agreementCard}>
+          <View style={styles.agreementIcon}>
+            <Ionicons name="document-text" size={20} color={Colors.primary} />
+          </View>
+          <View style={styles.agreementTextWrap}>
+            {journeyAgreement ? (
+              <>
+                <Text style={styles.agreementLabel}>{t('checklist.trackingTitle')}</Text>
+                <Text style={styles.agreementTitle} numberOfLines={1}>
+                  {journeyAgreement.title}
+                </Text>
+                <Text style={styles.agreementMeta}>
+                  {t('checklist.scannedOn', { date: formatDate(journeyAgreement.scanDate) })}
+                </Text>
+              </>
+            ) : (
+              <Text style={styles.agreementMeta}>{t('checklist.noAgreement')}</Text>
+            )}
+          </View>
+        </View>
+        <View style={styles.agreementActions}>
+          {agreementOpenable && (
+            <PressableScale style={styles.agreementButton} onPress={openAgreement}>
+              <Ionicons name="open-outline" size={16} color={Colors.primary} />
+              <Text style={styles.agreementButtonText}>{t('checklist.openAgreement')}</Text>
+            </PressableScale>
+          )}
+          <PressableScale
+            style={[styles.agreementButton, styles.agreementButtonPrimary]}
+            onPress={() => startNewAgreement('document')}
+          >
+            <Ionicons name="add-circle-outline" size={16} color="#FFFFFF" />
+            <Text style={[styles.agreementButtonText, { color: '#FFFFFF' }]}>
+              {journeyAgreement ? t('journey.newAgreement') : t('history.scanButton')}
+            </Text>
+          </PressableScale>
+        </View>
+
         {/* ---- Flow intro: 6 phase chips at top ---------------------------- */}
         <View style={styles.flowCard}>
           <Text style={styles.flowHeading}>
-            The 6-phase rental process
+            {t('checklist.flowHeading')}
           </Text>
           <Text style={styles.flowSubheading}>
-            Complete them roughly in order. You can revisit any phase.
+            {t('checklist.flowSub')}
           </Text>
           <View style={styles.phaseChipsRow}>
             {PHASES.map((p, i) => {
@@ -203,7 +267,7 @@ export default function ChecklistScreen() {
                     color={Colors.primary}
                   />
                   <Text style={styles.phaseChipText} numberOfLines={1}>
-                    {done}/{steps.length}
+                    {steps.length === 0 ? '—' : `${done}/${steps.length}`}
                   </Text>
                 </PressableScale>
               );
@@ -215,13 +279,15 @@ export default function ChecklistScreen() {
         <View style={styles.progressCard}>
           <View style={styles.progressHeader}>
             <View>
-              <Text style={styles.progressTitle}>Your progress</Text>
+              <Text style={styles.progressTitle}>
+                {t('checklist.progressTitle')}
+              </Text>
               <Text style={styles.progressSubtitle}>
                 {progressPct >= 100
-                  ? 'All done — you\'re ready to move in.'
+                  ? t('checklist.progressAllDone')
                   : progressPct >= 50
-                    ? 'Past the halfway mark. Keep going.'
-                    : 'Start with the top phases and work down.'}
+                    ? t('checklist.progressHalf')
+                    : t('checklist.progressStart')}
               </Text>
             </View>
             <View style={styles.progressRingOuter}>
@@ -260,7 +326,7 @@ export default function ChecklistScreen() {
                 style={styles.phaseHeader}
                 onPress={() => togglePhase(group.phase.id)}
                 accessibilityRole="button"
-                accessibilityLabel={`${collapsed ? 'Expand' : 'Collapse'} phase ${group.phase.title}`}
+                accessibilityLabel={`${collapsed ? 'Expand' : 'Collapse'} phase ${t(group.phase.title)}`}
               >
                 <View style={styles.phaseHeaderIcon}>
                   <Ionicons
@@ -270,15 +336,19 @@ export default function ChecklistScreen() {
                   />
                 </View>
                 <View style={styles.phaseHeaderText}>
-                  <Text style={styles.phaseTitle}>{group.phase.title}</Text>
+                  <Text style={styles.phaseTitle}>
+                    {t(group.phase.title)}
+                  </Text>
                   <Text style={styles.phaseSubtitle}>
-                    {group.phase.subtitle}
+                    {t(group.phase.subtitle)}
                   </Text>
                 </View>
                 <View style={styles.phaseHeaderRight}>
-                  <Text style={styles.phaseCounterPill}>
-                    {groupDone}/{groupTotal}
-                  </Text>
+                  {groupTotal > 0 && (
+                    <Text style={styles.phaseCounterPill}>
+                      {groupDone}/{groupTotal}
+                    </Text>
+                  )}
                   <Ionicons
                     name={collapsed ? 'chevron-down' : 'chevron-up'}
                     size={18}
@@ -287,10 +357,24 @@ export default function ChecklistScreen() {
                 </View>
               </PressableScale>
 
-              {/* Phases 3 and 4 get a direct entry into their helper screen. */}
+              {/* Phase 6 is a summary page, not steps — explain it above its button. */}
+              {!collapsed && groupTotal === 0 && (
+                <View style={styles.comingSoon}>
+                  <Ionicons
+                    name="bag-check-outline"
+                    size={18}
+                    color={Colors.primary}
+                  />
+                  <Text style={styles.comingSoonText}>
+                    {t('checklist.phaseComingSoon')}
+                  </Text>
+                </View>
+              )}
+
+              {/* Phases 3, 4 and 6 open their dedicated helper screen. */}
               {!collapsed && renderPhaseAction(group.phase.id)}
 
-              {!collapsed && (
+              {!collapsed && groupTotal > 0 && (
                 <View style={styles.stepsList}>
                   {group.steps.map((step, idx) => {
                     const stepOpen = !!expanded[step.id];
@@ -310,7 +394,7 @@ export default function ChecklistScreen() {
                               style={styles.checkboxPressable}
                               accessibilityRole="checkbox"
                               accessibilityState={{ checked: step.completed }}
-                              accessibilityLabel={`${step.title}. Mark as ${step.completed ? 'not done' : 'done'}.`}
+                              accessibilityLabel={`${t(step.title)}. Mark as ${step.completed ? 'not done' : 'done'}.`}
                               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                             >
                               <View
@@ -345,7 +429,7 @@ export default function ChecklistScreen() {
                               onPress={() => toggleStep(step.id)}
                               style={styles.stepTitleRow}
                               accessibilityRole="button"
-                              accessibilityLabel={`${stepOpen ? 'Hide' : 'Show'} details for step ${idx + 1} ${step.title}`}
+                              accessibilityLabel={`${stepOpen ? 'Hide' : 'Show'} details for step ${idx + 1} ${t(step.title)}`}
                             >
                               <Text
                                 style={[
@@ -354,7 +438,7 @@ export default function ChecklistScreen() {
                                 ]}
                                 numberOfLines={stepOpen ? 0 : 3}
                               >
-                                {step.title}
+                                {t(step.title)}
                               </Text>
                               <Ionicons
                                 name={stepOpen ? 'remove' : 'add'}
@@ -371,7 +455,7 @@ export default function ChecklistScreen() {
                                   color={Colors.primary}
                                 />
                                 <Text style={styles.quickSummaryText}>
-                                  {step.quickSummary}
+                                  {t(step.quickSummary)}
                                 </Text>
                               </View>
                             )}
@@ -379,7 +463,7 @@ export default function ChecklistScreen() {
                             {stepOpen && (
                               <View style={styles.description}>
                                 <Text style={styles.descriptionText}>
-                                  {step.description}
+                                  {t(step.description)}
                                 </Text>
                               </View>
                             )}
@@ -387,50 +471,22 @@ export default function ChecklistScreen() {
                             {stepOpen && step.proTips && step.proTips.length > 0 && (
                               <View style={styles.proTipsWrap}>
                                 <Text style={styles.proTipsHeading}>
-                                  Pro tips
+                                  {t('checklist.proTips')}
                                 </Text>
-                                {step.proTips.map((t, i) => (
+                                {step.proTips.map((tip, i) => (
                                   <View
                                     key={i}
                                     style={styles.proTipRow}
                                   >
                                     <View style={styles.proTipBullet} />
-                                    <Text style={styles.proTipText}>{t}</Text>
+                                    <Text style={styles.proTipText}>
+                                      {t(tip)}
+                                    </Text>
                                   </View>
                                 ))}
                               </View>
                             )}
 
-                            {/* R11 finder CTA — only shown on the
-                                Professional Help steps */}
-                            {stepOpen && isFinderStep(step.id) && (
-                              <View style={styles.finderCtaRow}>
-                                <PressableScale
-                                  style={styles.finderCtaButton}
-                                  onPress={() =>
-                                    openFinder(
-                                      step.id === 'pro_notary'
-                                        ? 'notary'
-                                        : step.id === 'pro_registrar_map'
-                                          ? 'registrar'
-                                          : 'police',
-                                    )
-                                  }
-                                >
-                                  <Ionicons
-                                    name="map-outline"
-                                    size={16}
-                                    color="#FFFFFF"
-                                  />
-                                  <Text style={styles.finderCtaText}>
-                                    Find on map
-                                  </Text>
-                                </PressableScale>
-                                <Text style={styles.finderCtaHint}>
-                                  Opens near-by places via R11 (Places API)
-                                </Text>
-                              </View>
-                            )}
                           </View>
                         </View>
                       </View>
@@ -450,19 +506,12 @@ export default function ChecklistScreen() {
             color={Colors.textSecondary}
           />
           <Text style={styles.disclaimerText}>
-            Checklist is general guidance based on Indian rental-agreement best
-            practices. Rules vary by state, city, and property type. Confirm
-            jurisdiction-specific requirements with a licensed advocate or the
-            local sub-registrar office for important decisions.
+            {t('checklist.footerDisclaimer')}
           </Text>
         </View>
       </ScrollView>
     </View>
   );
-}
-
-function isFinderStep(id: string) {
-  return id === 'pro_notary' || id === 'pro_registrar_map' || id === 'pro_police_station';
 }
 
 const styles = StyleSheet.create({
@@ -834,32 +883,83 @@ const styles = StyleSheet.create({
     color: Colors.text,
   },
 
-  // R11 finder CTA
-  finderCtaRow: {
-    marginTop: Spacing.md,
+  // Agreement this checklist tracks
+  agreementCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    flexWrap: 'wrap',
     gap: Spacing.sm,
+    padding: Spacing.md,
+    borderRadius: BorderRadius.md,
+    backgroundColor: Colors.card,
+    borderWidth: 1,
+    borderColor: Colors.border,
   },
-  finderCtaButton: {
-    flexDirection: 'row',
+  agreementIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    backgroundColor: Colors.primarySoft,
     alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm,
-    borderRadius: BorderRadius.sm,
-    backgroundColor: Colors.primary,
+    justifyContent: 'center',
   },
-  finderCtaText: {
-    color: '#FFFFFF',
-    fontSize: FontSize.sm,
-    fontWeight: '700',
-  },
-  finderCtaHint: {
+  agreementTextWrap: {
     flex: 1,
+  },
+  agreementLabel: {
     fontSize: FontSize.xs,
     color: Colors.textSecondary,
+  },
+  agreementTitle: {
+    fontSize: FontSize.md,
+    fontWeight: '700',
+    color: Colors.text,
+  },
+  agreementMeta: {
+    fontSize: FontSize.xs,
+    color: Colors.textSecondary,
+    marginTop: 2,
+    lineHeight: 17,
+  },
+  agreementActions: {
+    flexDirection: 'row',
+    gap: Spacing.sm,
+    marginTop: Spacing.sm,
+    marginBottom: Spacing.md,
+  },
+  agreementButton: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: Spacing.sm + 2,
+    borderRadius: BorderRadius.md,
+    backgroundColor: Colors.primarySoft,
+  },
+  agreementButtonPrimary: {
+    backgroundColor: Colors.primary,
+  },
+  agreementButtonText: {
+    fontSize: FontSize.sm,
+    fontWeight: '700',
+    color: Colors.primary,
+  },
+
+  // Empty phase (Phase 6) placeholder
+  comingSoon: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    marginTop: Spacing.sm,
+    padding: Spacing.md,
+    borderRadius: BorderRadius.md,
+    backgroundColor: Colors.primarySoft,
+  },
+  comingSoonText: {
+    flex: 1,
+    fontSize: FontSize.sm,
+    lineHeight: 20,
+    color: Colors.text,
   },
 
   // Disclaimer

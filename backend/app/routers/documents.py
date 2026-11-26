@@ -2,7 +2,7 @@ from fastapi import APIRouter, BackgroundTasks, HTTPException, UploadFile
 
 from app.config import settings
 from app.schemas import ChatRequest, ChatResponse, DocStatus, DocumentCreated, DocumentState
-from app.services import stubs
+from app.services import chat_service
 from app.services.pipeline import run_pipeline
 from app.store import store
 
@@ -41,11 +41,28 @@ def get_document(document_id: str):
 
 @router.post("/{document_id}/chat", response_model=ChatResponse)
 def chat(document_id: str, body: ChatRequest):
-    """Q&A grounded in THIS document only (S2). Stub until A9 lands."""
+    """Q&A grounded in THIS document only (S2/A9). Sync def on purpose: FastAPI runs it in a
+    threadpool, so the blocking LLM call does not stall the event loop."""
     rec = store.get(document_id)
     if rec is None:
         raise _err(404, "not_found", "Document not found.")
     if rec.status != DocStatus.done or rec.result is None:
         raise _err(409, "not_ready", "The document is still being processed.")
-    answer, ids = stubs.answer_question(body.question, rec.result.clauses)
-    return ChatResponse(answer=answer, source_clause_ids=ids, ml_mode=rec.result.ml_mode)
+    if not chat_service.check_rate_limit(document_id):
+        raise _err(429, "rate_limited", "Too many questions in a short time. Please wait a minute and try again.")
+
+    res = chat_service.answer(
+        body.question,
+        rec.result.clauses,
+        key_terms=rec.result.key_terms,
+        language=body.language,
+        history=body.history,
+        focus_clause_id=body.focus_clause_id,
+        reading_level=body.reading_level,
+    )
+    return ChatResponse(
+        answer=res.answer,
+        source_clause_ids=res.source_clause_ids,
+        ml_mode=res.ml_mode,
+        follow_up_questions=res.follow_up_questions,
+    )
