@@ -18,7 +18,7 @@ import type {
 import { apiClient, API_BASE_URL } from './apiClient';
 import { mockDocuments } from '@/mock/mockData';
 
-const USE_MOCKS = process.env.EXPO_PUBLIC_USE_MOCK !== 'false';
+export const USE_MOCKS = process.env.EXPO_PUBLIC_USE_MOCK !== 'false';
 console.log('[API]', USE_MOCKS ? 'MOCK DATA' : `REAL BACKEND @ ${API_BASE_URL}`);
 
 // Small helper to simulate network delay when using mocks
@@ -189,28 +189,5 @@ export const api = {
       sourceClauseIds: data.source_clause_ids,
       followUpQuestions: data.follow_up_questions ?? [],
     };
-  },
-
-  // ---- Document history ---------------------------------------------------
-  // NOTE: the backend has no list/persistence endpoint yet (A8's store is in-memory
-  // and single-document only - see Master Doc's "History" module, not yet built).
-  // This stays on mock data regardless of USE_MOCKS until that lands.
-  async getDocuments() {
-    if (USE_MOCKS) {
-      await delay(500);
-      return mockDocuments;
-    }
-    const { data } = await apiClient.get('/documents');
-    return data;
-  },
-
-  // ---- Delete a document ---------------------------------------------------
-  // Same caveat as getDocuments: no backend endpoint yet.
-  async deleteDocument(documentId: string): Promise<void> {
-    if (USE_MOCKS) {
-      await delay(300);
-      return;
-    }
-    await apiClient.delete(`/documents/${documentId}`);
   },
 };
