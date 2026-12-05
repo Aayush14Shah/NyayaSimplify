@@ -116,7 +116,7 @@
           "documents"
         ],
         "summary": "Chat",
-        "description": "Q&A grounded in THIS document only (S2). Stub until A9 lands.",
+        "description": "Q&A grounded in THIS document only (S2/A9). Sync def on purpose: FastAPI runs it in a\nthreadpool, so the blocking LLM call does not stall the event loop.",
         "operationId": "chat_v1_documents__document_id__chat_post",
         "parameters": [
           {
@@ -280,6 +280,84 @@
           }
         }
       }
+    },
+    "/v1/dev/classify": {
+      "post": {
+        "tags": [
+          "dev"
+        ],
+        "summary": "Dev Classify",
+        "operationId": "dev_classify_v1_dev_classify_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClassifyIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/dev/assess-risk": {
+      "post": {
+        "tags": [
+          "dev"
+        ],
+        "summary": "Dev Assess Risk",
+        "operationId": "dev_assess_risk_v1_dev_assess_risk_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClassifyIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -319,6 +397,53 @@
             "maxLength": 500,
             "minLength": 2,
             "title": "Question"
+          },
+          "language": {
+            "type": "string",
+            "enum": [
+              "en",
+              "hi",
+              "gu"
+            ],
+            "title": "Language",
+            "description": "Language the answer should be written in",
+            "default": "en"
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/ChatTurn"
+            },
+            "type": "array",
+            "title": "History",
+            "description": "Previous turns, oldest first"
+          },
+          "focus_clause_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Focus Clause Id",
+            "description": "Clause the user opened the chat from, if any"
+          },
+          "reading_level": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "teen",
+                  "adult",
+                  "senior"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reading Level"
           }
         },
         "type": "object",
@@ -349,6 +474,14 @@
             ],
             "title": "Ml Mode",
             "default": "stub"
+          },
+          "follow_up_questions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Follow Up Questions",
+            "description": "Suggested next questions"
           }
         },
         "type": "object",
@@ -357,6 +490,41 @@
           "source_clause_ids"
         ],
         "title": "ChatResponse"
+      },
+      "ChatTurn": {
+        "properties": {
+          "role": {
+            "type": "string",
+            "enum": [
+              "user",
+              "assistant"
+            ],
+            "title": "Role"
+          },
+          "content": {
+            "type": "string",
+            "title": "Content"
+          }
+        },
+        "type": "object",
+        "required": [
+          "role",
+          "content"
+        ],
+        "title": "ChatTurn"
+      },
+      "ClassifyIn": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "title": "ClassifyIn"
       },
       "Clause": {
         "properties": {
@@ -398,14 +566,17 @@
                   "security_deposit",
                   "termination",
                   "maintenance",
-                  "penalty",
+                  "penalty_and_damages",
                   "utilities",
-                  "subletting",
+                  "subletting_and_assignment",
                   "notice_period",
                   "inspection",
-                  "alterations",
-                  "taxes",
+                  "alterations_and_fixtures",
+                  "taxes_and_charges",
                   "dispute_resolution",
+                  "lease_term",
+                  "permitted_use_and_occupancy",
+                  "renewal_option",
                   "other"
                 ]
               },

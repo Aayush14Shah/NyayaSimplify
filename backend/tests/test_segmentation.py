@@ -50,6 +50,74 @@ def test_hyphenated_line_break_is_repaired():
     assert "tenant shall pay" in _clauses(segment_text(text))[0].text
 
 
+def test_gap_recovery_on_ocr_space_loss_between_trigger_words():
+    # Clause 2's number marker is totally lost to OCR, but its opening phrase survives with
+    # the space between words dropped ("Thatthe"/"Licensorshall") - a recurring OCR failure
+    # (it's what broke the real test document's clause 9/10 split), not wording specific to
+    # one document. _THAT_START's gap-recovery inside _segment_numbered should still catch it.
+    text = "\n".join([
+        "1. First clause has enough words in it to pass the length check.",
+        "Thatthe Original agreement will be retained by the Licensor for records.",
+        "3. Third clause has enough words in it to pass the length check.",
+        "Licensorshall deliver vacant possession on expiry of the term.",
+        "5. Fifth clause has enough words in it to pass the length check.",
+    ])
+    res = segment_text(text)
+    cl = _clauses(res)
+    assert res.strategy == "numbered"
+    assert [c.clause_number for c in cl] == ["1", None, "3", None, "5"]
+    assert "Thatthe" not in cl[0].text and "Original agreement" in cl[1].text
+    assert "Licensorshall" not in cl[2].text and "vacant possession" in cl[3].text
+    assert any("recovered from clause-opening" in w for w in res.warnings)
+
+
+def test_midline_marker_recovered_when_paragraph_break_is_lost():
+    # Real document: clause 11's marker survived OCR intact, but mid-line, because OCR dropped
+    # the paragraph break before it ("...of property. 11. It is hereby agreed..."), gluing it onto
+    # the end of clause 10's text. By the time clause 10 is reached, several earlier markers (6/7/8
+    # in the real case) have already been OCR-corrupted into symbols, so the running count is too
+    # far behind for the main chain's +2 gap tolerance to accept 10/11/12 directly - they can only
+    # be recovered as this gap's own increasing sub-sequence. Clause 11 must split out on its own,
+    # not stay merged into clause 10.
+    text = "\n".join([
+        "1. First clause has enough words in it to pass the length check.",
+        "2. Second clause has enough words in it to pass the length check.",
+        "3. Third clause has enough words in it to pass the length check.",
+        "4. Fourth clause has enough words in it to pass the length check.",
+        "5. Fifth clause has enough words in it to pass the length check.",
+        "10. Clause ten has enough words in it to pass the check. "
+        "11. Clause eleven starts mid-line because OCR lost the break before it.",
+        "12. Clause twelve has enough words in it to pass the length check.",
+    ])
+    res = segment_text(text)
+    cl = _clauses(res)
+    assert res.strategy == "numbered"
+    assert [c.clause_number for c in cl] == ["1", "2", "3", "4", "5", "10", "11", "12"]
+    assert "Clause ten" in cl[5].text and "Clause eleven" not in cl[5].text
+    assert "Clause eleven" in cl[6].text
+    assert any("recovered mid-sequence" in w for w in res.warnings)
+
+
+def test_decimal_and_nested_list_do_not_trigger_midline_split():
+    # "10.5%" must not be mistaken for a mid-line "10." marker, and a nested sub-list restarting
+    # from 1 inside clause 6's own body must stay merged (same guarantee as the whole-line nested
+    # list case, now also checked against the mid-line split pass).
+    text = "\n".join([
+        "1. First clause has enough words in it to pass the length check.",
+        "2. Second clause has enough words in it to pass the length check.",
+        "3. Interest accrues at i.e. 10.5% over a four month period, more words here.",
+        "4. That the Tenant shall pay charges directly as follows below here.",
+        "1. Electricity charges as per meter reading more words here too.",
+        "2. Water and maintenance charges of the society more words here too.",
+        "5. Fifth clause has enough words in it to pass the length check.",
+    ])
+    res = segment_text(text)
+    cl = _clauses(res)
+    assert [c.clause_number for c in cl] == ["1", "2", "3", "4", "5"]
+    assert "10.5%" in cl[2].text
+    assert "Electricity" in cl[3].text and "Water and maintenance" in cl[3].text
+
+
 def test_missing_number_is_tolerated_and_warned():
     text = "\n".join([
         "1. First clause has enough words in it.",

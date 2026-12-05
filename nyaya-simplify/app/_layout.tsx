@@ -6,6 +6,7 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 
 import { AppProvider } from '@/contexts/AppContext';
+import { MockDataBadge } from '@/components/MockDataBadge';
 
 export default function RootLayout() {
   return (
@@ -63,6 +64,7 @@ export default function RootLayout() {
           options={{ animation: 'slide_from_right' }}
         />
       </Stack>
+      <MockDataBadge />
       <StatusBar style="dark" />
     </AppProvider>
   );

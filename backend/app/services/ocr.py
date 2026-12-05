@@ -8,10 +8,11 @@ Design notes
   * Digital PDFs already contain text -> read it directly with PyMuPDF (100% accurate, instant).
     Only pages with no usable text layer (scans) are rasterised and sent to Tesseract.
   * Preprocessing is optional and switchable (settings.ocr_preprocess) because on clean, well-lit
-    photos Tesseract's own binarisation can beat ours. Measure both on your real samples.
-    Default is "auto": run both and keep whichever Tesseract itself scores higher confidence -
-    cheap (OCR runs once per document, not per clause) and can never score worse than picking one
-    fixed strategy blindly. Confirmed worth it on a real stamped/notarised scan where our adaptive
+    photos Tesseract's own binarisation can beat ours. Measure on your real samples.
+    Default is "auto": run the raw image AND two preprocessing variants (adaptive threshold,
+    Otsu threshold) and keep whichever Tesseract itself scores higher confidence - cheap (OCR
+    runs once per document, not per clause) and can never score worse than picking one fixed
+    strategy blindly. Confirmed worth it on a real stamped/notarised scan where our adaptive
     threshold + deskew scored 10-25 confidence points WORSE than the raw image on every page.
   * Tesseract is called ONCE per page via image_to_data, so we get text *and* word confidences.
 """
@@ -92,18 +93,34 @@ def _deskew(gray: np.ndarray, max_angle: float = 8.0, step: float = 0.5) -> np.n
     return cv2.warpAffine(gray, m, (W, H), flags=cv2.INTER_CUBIC, borderValue=255)
 
 
-def preprocess(img_bgr: np.ndarray) -> np.ndarray:
-    """grayscale -> upscale small images -> denoise -> deskew -> adaptive threshold (handles shadows)."""
+def _gray_deskewed(img_bgr: np.ndarray) -> np.ndarray:
+    """Shared first half of both preprocessing variants: grayscale -> upscale small images ->
+    denoise -> deskew. The two variants below only differ in the final thresholding step."""
     gray = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2GRAY)
     h, w = gray.shape
     if w < 1600:  # Tesseract likes ~300 DPI; small phone thumbnails need upscaling
         s = 1600 / w
         gray = cv2.resize(gray, None, fx=s, fy=s, interpolation=cv2.INTER_CUBIC)
     gray = cv2.medianBlur(gray, 3)
-    gray = _deskew(gray)
+    return _deskew(gray)
+
+
+def preprocess(img_bgr: np.ndarray) -> np.ndarray:
+    """-> adaptive threshold: a per-region threshold that handles shadows/uneven lighting well,
+    at the cost of blocky artifacts on scans that didn't need that per-region adjustment."""
+    gray = _gray_deskewed(img_bgr)
     return cv2.adaptiveThreshold(
         gray, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C, cv2.THRESH_BINARY, blockSize=41, C=15
     )
+
+
+def preprocess_otsu(img_bgr: np.ndarray) -> np.ndarray:
+    """-> a single global threshold picked automatically from the image's whole brightness
+    histogram. No blocky artifacts, but it only works well when lighting is even - exactly
+    the case where preprocess()'s per-region adaptive threshold can lose to plain Tesseract
+    binarisation. Tried as a third candidate in _ocr_best() alongside raw/adaptive."""
+    gray = _gray_deskewed(img_bgr)
+    return cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY | cv2.THRESH_OTSU)[1]
 
 
 # --------------------------------------------------------------------------- tesseract
@@ -143,13 +160,16 @@ def _ocr_array(img: np.ndarray, lang: str) -> Tuple[str, Optional[float]]:
 
 
 def _ocr_best(img: np.ndarray, lang: str) -> Tuple[str, Optional[float]]:
-    """Run OCR on both the preprocessed and raw image, keep whichever scores higher confidence.
-    A None confidence (Tesseract found no text at all) loses to any real score."""
-    text_pre, conf_pre = _ocr_array(preprocess(img), lang)
-    text_raw, conf_raw = _ocr_array(img, lang)
-    if conf_raw is not None and (conf_pre is None or conf_raw > conf_pre):
-        return text_raw, conf_raw
-    return text_pre, conf_pre
+    """Run OCR on the raw image and two preprocessing variants (adaptive threshold, Otsu
+    threshold - see preprocess()/preprocess_otsu() for when each tends to win), keep whichever
+    scores the highest Tesseract confidence. A None confidence (Tesseract found no text at
+    all) always loses to any real score. Cheap (OCR runs once per document, not per clause)
+    and by construction can never score worse than picking one fixed strategy blindly."""
+    results = [_ocr_array(variant, lang) for variant in (img, preprocess(img), preprocess_otsu(img))]
+    scored = [(text, conf) for text, conf in results if conf is not None]
+    if not scored:
+        return results[0]  # all three found nothing - return the raw-image attempt
+    return max(scored, key=lambda r: r[1])
 
 
 def _ocr_page(img: np.ndarray, lang: str, preprocess_img: Optional[bool]) -> Tuple[str, Optional[float]]:

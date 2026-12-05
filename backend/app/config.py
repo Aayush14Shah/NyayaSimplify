@@ -38,6 +38,10 @@ class Settings(BaseSettings):
     clause_model_dir: Optional[str] = None
     risk_classifier: Literal["stub", "real"] = "stub"
     risk_model_dir: Optional[str] = None
+    # A6 primary path: Gemini zero/few-shot (see risk_classifier.py's module docstring for why -
+    # catches 4/4 risky test clauses the DistilBERT+TF-IDF ensemble missed entirely). Falls back to
+    # that local ensemble per-clause if no gemini_api_key is set or the call fails.
+    risk_gemini_model: str = "gemini-3.5-flash-lite"
     simplifier: Literal["stub", "real"] = "stub"
     simplifier_model_dir: Optional[str] = None
     simplifier_base_model: str = "google/flan-t5-base"  # frozen base the LoRA adapter sits on
