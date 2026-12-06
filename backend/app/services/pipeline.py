@@ -23,7 +23,7 @@ log = logging.getLogger("nyaya.pipeline")
 
 # Non-ASCII ranges that are almost certainly OCR noise on an English-language agreement:
 #   Devanagari (0900-097F), Gujarati (0A80-0AFF), Arabic (0600-06FF), misc symbols.
-_NON_ASCII_NOISE = re.compile(r"[\u0900-\u097F\u0A80\u0AFF\u0600-\u06FF]+")
+_NON_ASCII_NOISE = re.compile(r"[\u0900-\u097F\u0A80-\u0AFF\u0600-\u06FF]+")
 
 # Collapse repeated punctuation left by OCR (e.g. "!!" -> "!", "!," -> ",")
 _REPEATED_PUNCT = re.compile(r"([^\w\s])\1+")
